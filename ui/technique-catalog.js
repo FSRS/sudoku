@@ -155,6 +155,7 @@
       ["ui_SimpleColor", "ui_Medusa"],
       ["ui_X_Chain", "ui_grouped_X_Chain", "ui_Grouped_AIC"],
       ["ui_XY_Wing", "ui_XY_Chain", "ui_AIC", "ui_Grouped_AIC"],
+      ["ui_X_Chain", "ui_AIC"],
       ["ui_W_Wing", "ui_AIC"],
       ["ui_grouped_W_Wing", "ui_Grouped_AIC"],
       ["ui_ALP", "ui_Grouped_AIC", "ui_ALS_AIC", "ui_Complex_AIC"],
@@ -171,6 +172,27 @@
       ["ui_AHS_W_Wing", "ui_AHS_AIC"],
     ].map(Object.freeze),
   );
+
+  const lowerIdsById = new Map();
+  for (const chain of hierarchyIds) {
+    chain.forEach((id, index) => {
+      if (!lowerIdsById.has(id)) lowerIdsById.set(id, new Set());
+      const lowerIds = lowerIdsById.get(id);
+      for (const lower of chain.slice(0, index)) lowerIds.add(lower);
+    });
+  }
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const lowerIds of lowerIdsById.values()) {
+      for (const id of [...lowerIds]) {
+        for (const lower of lowerIdsById.get(id)) {
+          if (lowerIds.has(lower)) continue;
+          lowerIds.add(lower);
+          grew = true;
+        }
+      }
+    }
+  }
 
   function createDefaultTechniques(techniqueHandlers, translate) {
     return definitions.map((definition) => {
@@ -204,5 +226,6 @@
     getMandatoryNames: (translate) => translateIds(mandatoryIds, translate),
     getHierarchyNames: (translate) =>
       hierarchyIds.map((ids) => translateIds(ids, translate)),
+    getLowerIds: (id) => [...(lowerIdsById.get(id) || [])],
   });
 })(globalThis);

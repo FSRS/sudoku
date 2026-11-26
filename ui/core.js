@@ -140,6 +140,7 @@ let vatCurrentPencils = null;
 let vatActiveTechniques = [];
 let vatSelectedHint = null;
 let vatSelectedMessage = "";
+let vatActionsByTechId = new Map();
 
 let vatSearchRunId = 0;
 let isSolverLanguageRefreshInProgress = false;
@@ -6322,6 +6323,7 @@ async function enterViewAllTechniquesMode({ preserveList = false } = {}) {
   // Initialize VAT state tracking
   vatCurrentBoard = step.board;
   vatCurrentPencils = step.pencils;
+  vatActionsByTechId = new Map();
   vatActiveTechniques = getActiveTechniques();
   vatMaxLevel = Math.max(...vatActiveTechniques.map((t) => t.level || 0));
 
@@ -6512,6 +6514,36 @@ async function applyVatAndReevaluate() {
  * Groups Find-All results by technique and resulting action, so several chains
  * that eliminate the same candidates collapse into one expandable row.
  */
+function collectVatHints(tech, results) {
+  const found = Array.isArray(results)
+    ? results
+    : results && results.change
+      ? [results]
+      : [];
+  const actionsOf = (result) =>
+    result.type === "place"
+      ? [`${result.r},${result.c}=${result.num}`]
+      : (result.cells || []).map((cell) => `${cell.r},${cell.c},${cell.num}`);
+  const lowerActions = SudokuTechniqueCatalog.getLowerIds(tech.id)
+    .map((id) => vatActionsByTechId.get(id))
+    .filter(Boolean);
+  const isNew = (action) => !lowerActions.some((set) => set.has(action));
+
+  if (!vatActionsByTechId.has(tech.id)) {
+    vatActionsByTechId.set(tech.id, new Set());
+  }
+  const ownActions = vatActionsByTechId.get(tech.id);
+
+  const hints = [];
+  for (const result of found) {
+    const actions = actionsOf(result);
+    if (actions.length > 0 && !actions.some(isNew)) continue;
+    for (const action of actions) ownActions.add(action);
+    hints.push({ tech, result });
+  }
+  return hints;
+}
+
 function groupVatHints(hints) {
   const groupedHints = new Map();
 
@@ -6723,6 +6755,7 @@ async function buildViewAllTechniquesList(step) {
   const pencils = step.pencils;
   const activeTechniques = getActiveTechniques();
   let allHints = [];
+  vatActionsByTechId = new Map();
 
   // 1. Gather all hints from techniques
   for (const tech of activeTechniques) {
@@ -6732,13 +6765,7 @@ async function buildViewAllTechniquesList(step) {
         ? await runBlossomTechniqueInWorker(tech.func, board, pencils, true)
         : tech.func(board, pencils, true);
 
-      if (Array.isArray(results) && results.length > 0) {
-        results.forEach((res) => {
-          allHints.push({ tech: tech, result: res });
-        });
-      } else if (results && results.change && !Array.isArray(results)) {
-        allHints.push({ tech: tech, result: results });
-      }
+      allHints.push(...collectVatHints(tech, results));
     }
   }
 
@@ -6836,19 +6863,7 @@ async function searchAndAppendVatLevel(
 
       if (runId !== vatSearchRunId || !isViewAllTechniquesMode) return false;
 
-      if (Array.isArray(results) && results.length > 0) {
-        results.forEach((result) => {
-          newHints.push({
-            tech,
-            result,
-          });
-        });
-      } else if (results && results.change && !Array.isArray(results)) {
-        newHints.push({
-          tech,
-          result: results,
-        });
-      }
+      newHints.push(...collectVatHints(tech, results));
     } catch (error) {
       console.error(`Find All failed in "${tech.name}":`, error);
     }
