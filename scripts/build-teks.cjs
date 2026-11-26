@@ -29,6 +29,7 @@ const sources = [
   "aic/wxyz.js",
   "aic/blossom-als.js",
   "aic/almost-aic.js",
+  "whip.js",
   "complex-fish.js",
   "coloring.js",
   "oddagons/bivalue.js",

@@ -115,6 +115,7 @@
       true,
       ["ui_cell_AAIC", "ui_region_AAIC", "ui_AALS_AAIC"],
     ],
+    ["ui_Whip", "whip", null, 12, 500],
   ].map(([id, handler, arg, level, score, defaultEnabled = true, aliases]) =>
     Object.freeze({
       id,

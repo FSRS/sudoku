@@ -8746,6 +8746,7 @@ async function runBoardDifficultyEvaluation(opts = {}) {
     else if (maxDifficulty <= 10)
       updateLamp("violet", { level: maxDifficulty });
     else if (maxDifficulty === 11) updateLamp("blue", { level: maxDifficulty });
+    else updateLamp("magenta", { level: maxDifficulty });
   } else {
     evaluatedScore = -1;
 
@@ -9246,7 +9247,7 @@ function openPreferencesModal() {
 
   // 1. Build Static Level Headers
   const headers = [];
-  for (let i = 0; i <= 11; i++) {
+  for (let i = 0; i <= 12; i++) {
     const header = document.createElement("div");
     header.className =
       "sortable-level-header mt-3 mb-1 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-300 dark:border-gray-600 pb-0.5";
@@ -9327,7 +9328,7 @@ function openPreferencesModal() {
     scoreInput.addEventListener("dragstart", (e) => e.stopPropagation());
     // Drop it in right before the *next* level header
     const targetLevel = parseInt(item.dataset.currentLevel, 10);
-    if (targetLevel < 11)
+    if (targetLevel < 12)
       listContainer.insertBefore(item, headers[targetLevel + 1]);
     else listContainer.appendChild(item);
 
