@@ -684,7 +684,11 @@ Object.assign(techniques, {
       change: true,
       type: "remove",
       cells: removals,
-      hint: { name: t("teks_whip"), mainInfo, detail },
+      hint: {
+        name: t("teks_whip"),
+        mainInfo,
+        detail: `[${chain.length}] ${detail}`,
+      },
       visualPlan: {
         highlight: { digit: null, state: 0 },
         cellColors,
