@@ -2657,7 +2657,7 @@
               useGrouped: true,
               useAhs: true,
               requireAhs: true,
-              maxCycle: 3,
+              maxCycle: 4,
               nameOverride: t("teks_AHS_AIC"),
             },
             findAll,
