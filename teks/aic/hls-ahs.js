@@ -2642,7 +2642,7 @@
             {
               kind: "AIC",
               useGrouped: true,
-              maxCycle: 3,
+              maxCycle: 4,
               requireAhs: true,
               nameOverride: t("teks_AHS_AIC"),
             },
