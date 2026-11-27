@@ -121,6 +121,7 @@ const PALETTES = {
     "#ea80fc", // 9: Bright Lavender
     "#b388ff", // 10: Periwinkle
     "#8c9eff", // 11: Pale Indigo
+    "#d946ef", // 12: Magenta
   ],
   // Optimized for Light Backgrounds (Darker, Saturated, High Contrast)
   light: [
@@ -136,6 +137,7 @@ const PALETTES = {
     "#aa00ff", // 9: Purple (Unchanged)
     "#6200ea", // 10: Deep Indigo (Unchanged)
     "#1a237e", // 11: Midnight Indigo
+    "#d946ef", // 12: Magenta
   ],
 };
 
