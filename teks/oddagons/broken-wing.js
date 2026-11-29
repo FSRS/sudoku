@@ -213,8 +213,8 @@ Object.assign(techniques, {
   groupedBrokenWing: (board, pencils, findAll = false) =>
     techniques._brokenWingSearch(board, pencils, true, findAll),
 
-  // An odd loop of nodes, each link a different house, proves one of its
-  // guardians true. One loop is kept per distinct guardian set.
+  // An odd loop of nodes, at most two of them in any house, proves one of
+  // its guardians true. One loop is kept per distinct guardian set.
   _brokenWingGuardianPatterns: (board, pencils) => {
     const patterns = [];
     const maxLength = 11;
@@ -310,6 +310,7 @@ Object.assign(techniques, {
         }
       }
       const nodeCount = nodeMask.length / 3;
+      const nodeHouses = new Int32Array(nodeCount);
 
       const adjacency = Array.from({ length: nodeCount }, () => []);
       const seenEdges = new Set();
@@ -326,6 +327,7 @@ Object.assign(techniques, {
             (nodeMask[n * 3 + 2] & ~h2) === 0
           ) {
             members.push(n);
+            nodeHouses[n] |= 1 << h;
           }
         }
         for (let i = 0; i < members.length; i++) {
@@ -393,9 +395,8 @@ Object.assign(techniques, {
         });
       };
 
-      const extend = (start, current, used, i0, i1, i2, g0, g1, g2) => {
+      const extend = (start, current, held, full, i0, i1, i2, g0, g1, g2) => {
         for (const edge of adjacency[current]) {
-          if ((used >> edge.house) & 1) continue;
           const n0 = g0 | edge.g0;
           const n1 = g1 | edge.g1;
           const n2 = g2 | edge.g2;
@@ -404,6 +405,7 @@ Object.assign(techniques, {
             if ((n0 | n1 | n2) === 0) continue;
           } else {
             if (path.length >= maxLength || edge.to < start) continue;
+            if (full & nodeHouses[edge.to]) continue;
             const t = edge.to * 3;
             if ((i0 & nodeMask[t]) | (i1 & nodeMask[t + 1]) | (i2 & nodeMask[t + 2])) {
               continue;
@@ -424,7 +426,8 @@ Object.assign(techniques, {
             extend(
               start,
               edge.to,
-              used | (1 << edge.house),
+              held | nodeHouses[edge.to],
+              full | (held & nodeHouses[edge.to]),
               i0 | nodeMask[c],
               i1 | nodeMask[c + 1],
               i2 | nodeMask[c + 2],
@@ -441,7 +444,7 @@ Object.assign(techniques, {
       for (let start = 0; start < nodeCount; start++) {
         if (adjacency[start].length < 2) continue;
         path.push(start);
-        extend(start, start, 0, 0, 0, 0, 0, 0, 0);
+        extend(start, start, nodeHouses[start], 0, 0, 0, 0, 0, 0, 0);
         path.pop();
       }
     }
