@@ -19,22 +19,14 @@ Object.assign(techniques, {
     const graphs = [];
     const maxLength = 11;
 
-    const canExtendClassic = (path, nodes, id) => {
-      const row = Math.floor(id / 9);
-      const col = id % 9;
-      const box = techniques._getBoxIndex(row, col);
-      let rowCount = 0;
-      let colCount = 0;
-      let boxCount = 0;
+    const canExtend = (path, nodes, next) => {
+      let occupied = 0;
       for (const index of path) {
-        const pathId = nodes[index].ids[0];
-        const pathRow = Math.floor(pathId / 9);
-        const pathCol = pathId % 9;
-        if (pathRow === row) rowCount++;
-        if (pathCol === col) colCount++;
-        if (techniques._getBoxIndex(pathRow, pathCol) === box) boxCount++;
+        const shared = nodes[index].houses & nodes[next].houses;
+        if (occupied & shared) return false;
+        occupied |= shared;
       }
-      return rowCount < 2 && colCount < 2 && boxCount < 2;
+      return true;
     };
 
     for (let num = 1; num <= 9; num++) {
@@ -54,6 +46,7 @@ Object.assign(techniques, {
           ids: sorted,
           mask: sorted.reduce((mask, id) => mask | CELL_MASK[id], 0n),
           grouped: sorted.length > 1,
+          houses: 0,
         });
       };
       for (const id of cellsWithNum) addNode([id]);
@@ -75,6 +68,7 @@ Object.assign(techniques, {
         const houseMask = houseIds.reduce((mask, id) => mask | CELL_MASK[id], 0n);
         const members = nodes.map((node, index) => ({ node, index }))
           .filter(({ node }) => (node.mask & houseMask) === node.mask);
+        for (const { node } of members) node.houses |= 1 << house;
         for (let a = 0; a < members.length; a++) {
           for (let b = a + 1; b < members.length; b++) {
             const left = members[a];
@@ -194,14 +188,14 @@ Object.assign(techniques, {
               }
               if (state.path.length >= pathLength || edge.to <= start ||
                   state.path.includes(edge.to)) continue;
+              if (!canExtend(state.path, nodes, edge.to)) continue;
               if (grouped) {
                 // Nonadjacent nodes must be disjoint. Adjacent overlap is
                 // allowed only on a box edge and becomes a guardian.
                 const nextMask = nodes[edge.to].mask;
                 if (state.path.slice(0, -1).some((index) =>
                   (nodes[index].mask & nextMask) !== 0n)) continue;
-              } else if (!canExtendClassic(state.path, nodes,
-                nodes[edge.to].ids[0])) continue;
+              }
               stack.push({ path: [...state.path, edge.to],
                 links: [...state.links, edge], targets, guardsMask,
                 hasGroup: state.hasGroup || nodes[edge.to].grouped });
