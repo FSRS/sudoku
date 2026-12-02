@@ -1,56 +1,936 @@
 /*
-================================================================================
-|   SUDOKU CUSTOM STYLESHEET                                                   |
-|   -------------------------------------------------------------------------- |
-|   Refactored for clarity and maintainability.                                |
-|   Structure:                                                                 |
-|   1. GLOBAL & BASE STYLES                                                    |
-|   2. LAYOUT                                                                  |
-|   3. COMPONENTS                                                              |
-|   4. ANIMATIONS                                                              |
-|   5. DARK MODE OVERRIDES                                                     |
-|   6. RESPONSIVE STYLES                                                       |
-================================================================================
+  Hand-written component styles: pseudo-elements, state classes, SVG and
+  animations. Everything else is Tailwind classes in the markup and in
+  sudoku/ui/*.js, and those utilities win over the rules in this layer.
 */
 
-:root {
-  --font-sans:
-    "Pretendard JP Variable", "Pretendard JP", Pretendard, "Fira Code",
-    monospace;
-  --font-mono: "Fira Code", "Nanum Gothic Coding", monospace;
-  --nc-bg-1: #e6e6fa;
-  --nc-tx-1: #4b0082;
-  --nc-accent-color: #8a2be2;
-  --nc-accent-hover-color: #9d48ff;
-  --nc-header-bg: #f2e6ff;
-  --nc-border-color: #d8c0ff;
-  --nc-text-light: #f0e6ff;
+@layer components {
+  :root {
+    --nc-bg-1: #e6e6fa;
+    --nc-tx-1: #4b0082;
+    --nc-accent-color: #8a2be2;
+    --nc-accent-hover-color: #9d48ff;
+    --nc-header-bg: #f2e6ff;
+    --nc-border-color: #d8c0ff;
+    --nc-text-light: #f0e6ff;
+  }
+
+  /*
+  ================================================================================
+  |   1. GLOBAL & BASE STYLES                                                    |
+  ================================================================================
+  */
+
+  /* Forms */
+  select,
+  input[type="text"] {
+    background-color: var(--nc-header-bg);
+    border-color: var(--nc-border-color);
+    color: var(--nc-tx-1);
+  }
+
+  /* --- Component: Year Sticker --- */
+  /* --- Animation: Wiggle --- */
+  @keyframes sticker-wiggle {
+    0% {
+      transform: rotate(-12deg) scale(1);
+    }
+    25% {
+      transform: rotate(-20deg) scale(1.1);
+    }
+    50% {
+      transform: rotate(-5deg) scale(1.1);
+    }
+    75% {
+      transform: rotate(-15deg) scale(1.1);
+    }
+    100% {
+      transform: rotate(-12deg) scale(1);
+    }
+  }
+
+  #year-sticker {
+    font-family: "Fira Code", monospace;
+    display: inline-block;
+    position: relative;
+
+    vertical-align: middle;
+
+    font-size: 0.6em;
+    font-weight: bold;
+
+    transform: rotate(-12deg) translateY(-2px);
+    margin-left: 0.75rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 2px;
+
+    /* smooth slide animation */
+    max-width: 6.25rem;
+    overflow: hidden;
+
+    transition:
+      max-width 0.8s ease,
+      max-height 0.8s ease,
+      margin-left 0.8s ease,
+      padding 0.8s ease,
+      color 0.8s ease;
+
+    cursor: help;
+    user-select: none;
+
+    background-color: #fdf2f8;
+    color: #9d174d;
+    border: 1px dashed #f472b6;
+    box-shadow: 2px 3px 0px rgba(157, 23, 77, 0.15);
+  }
+
+  /* --- Tape Effect --- */
+  #year-sticker::before {
+    content: "";
+    position: absolute;
+    top: -0.5rem;
+    left: 62%;
+    transform: translateX(-50%) rotate(-5deg);
+    width: 1rem;
+    height: 2rem;
+    background-color: rgba(255, 255, 255, 0.4);
+    border-left: 1px solid rgba(255, 255, 255, 0.3);
+    border-right: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    z-index: 10;
+  }
+
+  #year-sticker:hover {
+    animation: sticker-wiggle 0.4s ease-in-out;
+  }
+
+  /* --- Animation: Sticker Fall --- */
+  @keyframes sticker-drop-anim {
+    0% {
+      transform: rotate(-12deg) translateY(-2px);
+      opacity: 1;
+    }
+    20% {
+      /* The "snap" moment - it peels away slightly */
+      transform: rotate(5deg) translateY(10px) scale(1.1);
+    }
+    100% {
+      /* The drop - falls way off screen and fades out */
+      transform: rotate(45deg) translateY(120vh);
+      opacity: 0;
+    }
+  }
+
+  /* The falling animation class (Make sure you updated the ID selector as discussed before) */
+  #year-sticker.sticker-falling {
+    animation: sticker-drop-anim 1.5s ease-in forwards;
+    pointer-events: none;
+    cursor: default;
+    z-index: 100;
+  }
+
+  #year-sticker.sticker-collapsed {
+    max-width: 0;
+    max-height: 0;
+    margin-left: 0;
+    padding: 0;
+    border: none !important;
+    color: transparent;
+    box-shadow: none;
+    overflow: hidden;
+  }
+
+  /*
+  ================================================================================
+  |   2. COMPONENTS                                                              |
+  ================================================================================
+  */
+
+  /* --- Component: Custom Tooltip --- */
+  .custom-tooltip {
+    position: fixed;
+    /* Preference and other dialogs use z-index 100. */
+    z-index: 200;
+    border-radius: 0.375rem; /* rounded-md */
+    padding: 0.5rem 0.75rem; /* px-3 py-2 */
+    font-size: 0.875rem; /* text-sm */
+    font-weight: 600; /* font-semibold */
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(0.9) translateY(4px);
+    transition:
+      opacity 150ms ease-in-out,
+      transform 150ms ease-in-out;
+
+    /* Light mode styles */
+    background-color: #e5e7eb;
+    border: 1px solid #4b5563;
+    color: var(--nc-tx-1);
+    box-shadow:
+      0 4px 6px -1px rgb(0 0 0 / 0.1),
+      0 2px 4px -2px rgb(0 0 0 / 0.1);
+  }
+
+  .custom-tooltip.visible {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+
+  /* --- Component: Difficulty Lamp --- */
+  .lamp-white {
+    background-color: #ffffff;
+  }
+  .lamp-green {
+    background-color: #4ade80;
+  }
+  .lamp-yellow {
+    background-color: #facc15;
+  }
+  .lamp-orange {
+    background-color: #fb923c;
+  }
+  .lamp-red {
+    background-color: #f87171;
+  }
+  .lamp-violet {
+    background-color: #8b5cf6;
+  }
+  .lamp-blue {
+    background-color: #2563eb;
+  }
+  .lamp-gray {
+    background-color: #9ca3af;
+  }
+  .lamp-black {
+    background-color: #111827;
+  }
+  .lamp-magenta {
+    background-color: #d946ef;
+  }
+  /* --- Component: Sudoku Grid & Cells --- */
+  .sudoku-cell {
+    width: 11.11%;
+    padding-bottom: 11.11%;
+    position: relative;
+    border: 1px solid var(--nc-border-color);
+    transition: background-color 0.2s ease;
+    cursor: pointer;
+  }
+
+  .sudoku-cell .cell-content {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.75rem;
+  }
+
+  .sudoku-cell .user-value {
+    color: var(--color-indigo-600);
+    font-weight: 450;
+    font-size: clamp(1.1rem, 7cqi, 2.2rem);
+  }
+
+  .sudoku-cell .given-value {
+    color: var(--nc-tx-1);
+    font-weight: 600;
+    font-size: clamp(1.1rem, 7cqi, 2.2rem);
+  }
+
+  .sudoku-cell.invalid .user-value {
+    background-color: #fecaca;
+  }
+
+  /* -- Cell States -- */
+  .sudoku-cell.selected {
+    outline: 3px solid var(--color-indigo-500);
+    outline-offset: -3px;
+    z-index: auto !important;
+  }
+
+  @media (prefers-color-scheme: light) {
+    .sudoku-cell.selected {
+      outline: 3px solid var(--color-indigo-600);
+      outline-offset: -3px;
+      z-index: auto !important;
+    }
+  }
+
+  .sudoku-cell.selected-green {
+    outline: 3px solid #c084fc;
+    outline-offset: -3px;
+    z-index: auto !important;
+  }
+
+  /* -- Highlighting Behavior -- */
+  /* Default highlight for cells without a custom color */
+  .sudoku-cell.highlighted:not(.has-color) {
+    background-color: #f6cefc;
+  }
+
+  /* For cells that have a custom color, use an inset shadow to avoid overwriting the color */
+  .sudoku-cell.highlighted.has-color {
+    box-shadow: inset 0 0 0 3px rgba(250, 204, 21, 0.18);
+  }
+
+  /* Add a glow effect to colored cells when highlighted */
+  .sudoku-cell.highlighted.has-color::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 3px solid rgba(250, 204, 21, 0.6); /* yellow glow */
+    pointer-events: none; /* don't block clicks */
+  }
+
+  .pencil-grid.cand-highlighted {
+    --cand-hl-fill: #374151;
+    --cand-hl-ink: #ffffff;
+    position: relative;
+  }
+
+  .pencil-grid.cand-highlighted::before {
+    --inset: 0.5px;
+    --edge-inset: 0.5px;
+    content: "";
+    position: absolute;
+    left: calc(
+      var(--cand-hl-col, 0) * 100% / 3 +
+        max(var(--inset), (1 - var(--cand-hl-col, 0)) * var(--edge-inset))
+    );
+    top: calc(
+      var(--cand-hl-row, 0) * 100% / 3 +
+        max(var(--inset), (1 - var(--cand-hl-row, 0)) * var(--edge-inset))
+    );
+    width: calc(
+      100% / 3 -
+        max(var(--inset), (1 - var(--cand-hl-col, 0)) * var(--edge-inset)) -
+        max(var(--inset), (var(--cand-hl-col, 0) - 1) * var(--edge-inset))
+    );
+    height: calc(
+      100% / 3 -
+        max(var(--inset), (1 - var(--cand-hl-row, 0)) * var(--edge-inset)) -
+        max(var(--inset), (var(--cand-hl-row, 0) - 1) * var(--edge-inset))
+    );
+    border-radius: 3px;
+    background: var(--cand-hl-fill);
+    pointer-events: none;
+  }
+
+  .sudoku-cell.selected .pencil-grid.cand-highlighted::before,
+  .sudoku-cell.selected-green .pencil-grid.cand-highlighted::before {
+    --edge-inset: 2px;
+  }
+
+  .pencil-grid.cand-highlighted .pencil-mark.cand-hl {
+    opacity: 1;
+    color: var(--cand-hl-ink) !important;
+    -webkit-text-fill-color: var(--cand-hl-ink) !important;
+    background: none !important;
+  }
+
+  .pencil-grid.cand-highlighted .pencil-mark.cand-hl.cand-circle::before {
+    box-shadow:
+      0 0 0 1px var(--cand-hl-ink),
+      inset 0 0 0 1px var(--cand-hl-ink);
+  }
+
+  .pencil-grid.cand-highlighted .pencil-mark.cand-hl.cand-slash::after {
+    filter: drop-shadow(0 0 1px var(--cand-hl-ink))
+      drop-shadow(0 0 1px var(--cand-hl-ink));
+  }
+
+  /* -- 3x3 Box Borders -- */
+  .sudoku-grid .grid-row .sudoku-cell:nth-child(3),
+  .sudoku-grid .grid-row .sudoku-cell:nth-child(6) {
+    border-right: 3px solid var(--nc-tx-1);
+  }
+
+  .sudoku-grid .grid-row:nth-child(3),
+  .sudoku-grid .grid-row:nth-child(6) {
+    border-bottom: 3px solid var(--nc-tx-1);
+  }
+
+  /* --- Component: Pencil Marks --- */
+  .pencil-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr); /* NEW: Fixes vertical grid slots */
+    width: 100%;
+    height: 100%;
+    font-size: clamp(11px, 2.5vw, 0.95rem);
+    text-align: center;
+    line-height: 1;
+  }
+
+  .pencil-mark {
+    display: flex; /* NEW */
+    align-items: center; /* NEW: Vertically center */
+    justify-content: center; /* NEW: Horizontally center */
+    font-weight: bold;
+    overflow: hidden; /* NEW: Clips content if it accidentally overflows */
+    color: var(--color-gray-700);
+    opacity: 0.75;
+    transition:
+      opacity 0.2s ease,
+      color 0.2s ease;
+    font-size: clamp(0.8rem, 3.2cqi, 1.2rem);
+  }
+
+  .pencil-mark[style*="color"] {
+    opacity: 1;
+  }
+
+  /* --- Component: Candidate Markers (Circle / Slash) --- */
+  /* Colors come from markColorPalette as inline custom properties. */
+  .cand-circle,
+  .cand-slash {
+    position: relative;
+    opacity: 1;
+  }
+
+  .cand-circle::before,
+  .cand-slash::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 88%;
+    aspect-ratio: 1 / 1;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .cand-circle::before {
+    border: 0.15625rem solid var(--cand-circle-color, #ef4444);
+    border-radius: 50%;
+  }
+
+  .cand-slash::after {
+    background-image:
+      linear-gradient(
+        to bottom right,
+        transparent calc(50% - 0.05625rem),
+        var(--cand-slash-color, #ef4444) calc(50% - 0.075rem),
+        var(--cand-slash-color, #ef4444) calc(50% + 0.075rem),
+        transparent calc(50% + 0.05625rem)
+      ),
+      linear-gradient(
+        to bottom left,
+        transparent calc(50% - 0.05625rem),
+        var(--cand-slash-color, #ef4444) calc(50% - 0.075rem),
+        var(--cand-slash-color, #ef4444) calc(50% + 0.075rem),
+        transparent calc(50% + 0.05625rem)
+      );
+  }
+
+  /* --- Component: Controls & Buttons --- */
+  .control-btn.active {
+    background-color: var(--color-indigo-600) !important;
+    color: white !important;
+    border-color: var(--nc-accent-color) !important;
+  }
+
+  @media (prefers-color-scheme: light) {
+    .control-btn.active {
+      background-color: var(--color-indigo-500) !important;
+    }
+  }
+
+  .control-btn.active-green {
+    background-color: #c084fc !important;
+    color: white !important;
+    border-color: #c084fc !important;
+  }
+
+  .control-btn.active-red {
+    background-color: #e11d48 !important;
+    color: white !important;
+    border-color: #e11d48 !important;
+  }
+  .control-btn.active-blue {
+    background-color: #2563eb !important;
+    color: white !important;
+    border-color: #2563eb !important;
+  }
+  .color-btn.selected {
+    outline: 3px solid var(--nc-accent-color);
+    outline-offset: 2px;
+  }
+
+  .control-btn:not(.active):not(.active-green):not(.active-red):not(
+      .active-blue
+    ):hover {
+    background-color: var(--nc-border-color) !important;
+  }
+
+  /* Pencil Marks: Elevate above the drawing layer to ensure readability */
+  .pencil-mark {
+    position: relative;
+    z-index: 30;
+    /* ensure pointer events still work for clicking */
+    pointer-events: auto;
+  }
+
+  /* Base Line Style */
+  .draw-line {
+    opacity: 0.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: d 0.1s ease; /* Smooth movement for preview */
+  }
+
+  .draw-endpoint {
+    opacity: 0.2;
+  }
+
+  /* Line Styles */
+  .draw-line.solid {
+    stroke-width: 0.5rem; /* Thick */
+  }
+
+  .draw-line.dash {
+    stroke-width: 0.25rem; /* Thin */
+    stroke-dasharray: 0.375rem 0.375rem;
+  }
+
+  /* Ensure the grid container is relative so absolute SVG works */
+  .sudoku-grid {
+    position: relative;
+    container-type: inline-size;
+  }
+
+  /* --- TLG (manual Truth/Link editor) --- */
+  :root {
+    --tlg-row: #7c3aed;
+    --tlg-col: #059669;
+    --tlg-box: #b45309;
+    --tlg-box-link: #92400e;
+    --tlg-cell: #0284c7;
+    --tlg-sat: #111827;
+    --tlg-kill: #f97316;
+    --tlg-cannibal: #dc2626;
+    --tlg-live: #16a34a;
+    --tlg-aur: #db2777;
+    --tlg-vset: #0d9488;
+    --tlg-perm: #2563eb;
+    --tlg-pending: var(--nc-accent-color);
+    --tlg-panel-bg: #ffffff;
+    --tlg-panel-border: #d1d5db;
+  }
+
+  html.dark {
+    --tlg-row: #c4b5fd;
+    --tlg-col: #6ee7b7;
+    --tlg-box: #fcd34d;
+    --tlg-box-link: #fbbf24;
+    --tlg-cell: #7dd3fc;
+    --tlg-sat: #f9fafb;
+    --tlg-kill: #fb923c;
+    --tlg-cannibal: #f87171;
+    --tlg-live: #4ade80;
+    --tlg-aur: #f472b6;
+    --tlg-vset: #5eead4;
+    --tlg-perm: #93c5fd;
+    --tlg-panel-bg: #1f2937;
+    --tlg-panel-border: #4b5563;
+  }
+
+  /* While TLG is active the user's lines and candidate markers would read as
+     logic objects, so they are hidden rather than removed. */
+  .tlg-active #static-lines-group,
+  .tlg-active #preview-lines-group,
+  .tlg-active .pencil-mark.cand-circle::before,
+  .tlg-active .pencil-mark.cand-slash::after {
+    display: none;
+  }
+
+  /* The highlight box follows the skewed TLG slot instead of the 3x3 grid. */
+  .tlg-active .pencil-grid.cand-highlighted::before {
+    display: none;
+  }
+  .tlg-active .pencil-grid.cand-highlighted .pencil-mark.cand-hl {
+    border-radius: 3px;
+    background: var(--cand-hl-fill) !important;
+  }
+
+  #tlg-layer .tlg-set {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  #tlg-layer .tlg-row {
+    stroke: var(--tlg-row);
+    fill: var(--tlg-row);
+  }
+  #tlg-layer .tlg-col {
+    stroke: var(--tlg-col);
+    fill: var(--tlg-col);
+  }
+  #tlg-layer .tlg-box {
+    stroke: var(--tlg-box);
+    fill: var(--tlg-box);
+  }
+  #tlg-layer .tlg-cell {
+    stroke: var(--tlg-cell);
+    fill: var(--tlg-cell);
+  }
+  #tlg-layer path.tlg-truth {
+    fill: none;
+    stroke-opacity: 0.6;
+  }
+  #tlg-layer rect.tlg-truth {
+    stroke: none;
+    fill-opacity: 0.35;
+  }
+  #tlg-layer path.tlg-link {
+    fill: none;
+    stroke-opacity: 0.95;
+  }
+  /* Amber reads lighter than the other set colors at the same opacity. */
+  #tlg-layer path.tlg-box.tlg-truth {
+    stroke-opacity: 0.75;
+  }
+  #tlg-layer path.tlg-box.tlg-link {
+    stroke-opacity: 1;
+  }
+  #tlg-layer path.tlg-box.tlg-link:not(.tlg-saturated) {
+    stroke: var(--tlg-box-link);
+  }
+  #tlg-layer rect.tlg-link {
+    fill: none;
+    stroke-width: 0.45;
+  }
+  #tlg-layer .tlg-saturated {
+    stroke: var(--tlg-sat);
+  }
+  #tlg-layer .tlg-select-outline {
+    fill: none;
+    stroke: var(--tlg-pending);
+    stroke-width: 1.5;
+    stroke-opacity: 0.45;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  #tlg-layer .tlg-mark {
+    stroke: none;
+  }
+  #tlg-layer .tlg-aur-mark {
+    fill: var(--tlg-aur);
+  }
+  #tlg-layer .tlg-vset-mark {
+    fill: var(--tlg-vset);
+  }
+  #tlg-layer .tlg-badge {
+    fill: none;
+    stroke-width: 0.35;
+    stroke-linecap: round;
+  }
+  #tlg-layer .tlg-kill-x {
+    stroke-width: 0.13125rem;
+    stroke-linecap: butt;
+    vector-effect: non-scaling-stroke;
+  }
+  #tlg-layer .tlg-kill-external {
+    stroke: var(--tlg-kill);
+  }
+  #tlg-layer .tlg-kill-cannibal {
+    stroke: var(--tlg-cannibal);
+  }
+  #tlg-layer circle.tlg-live {
+    stroke: var(--tlg-live);
+    stroke-width: 0.45;
+    fill: var(--tlg-live);
+    fill-opacity: 0.2;
+  }
+  #tlg-layer .tlg-pending {
+    fill: none;
+    stroke: var(--tlg-pending);
+    stroke-width: 0.35;
+    stroke-dasharray: 0.8 0.5;
+  }
+
+  .tlg-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  #tlg-layer .tlg-perm {
+    fill: var(--tlg-perm);
+    fill-opacity: 0.3;
+    stroke: var(--tlg-perm);
+    stroke-width: 0.35;
+  }
+
+  .solver-active-textarea {
+    height: 3.5rem !important;
+    min-height: 3rem !important;
+    max-height: 3.5rem !important;
+    overflow-y: hidden !important;
+    white-space: nowrap !important;
+  }
+
+  .shortcut-highlight {
+    color: var(--color-indigo-700);
+    font-weight: 600;
+  }
+
+  /*
+  ================================================================================
+  |   3. ANIMATIONS                                                              |
+  ================================================================================
+  */
+  @keyframes cell-solve-animation {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.1);
+    }
+  }
+
+  /* Staggered animation when the puzzle is solved */
+  .is-solved .sudoku-cell {
+    background-color: var(--nc-border-color);
+    animation: cell-solve-animation 1s ease-in-out;
+    animation-delay: calc((var(--row) * 9 + var(--col)) * 20ms);
+  }
+
+  /*
+  ================================================================================
+  |   4. DARK MODE OVERRIDES                                                     |
+  ================================================================================
+  */
+  html.dark {
+    /*
+    ------------------------------------------------------------------------------
+    |   Part A: Custom Violet Theme Variable Definitions                         |
+    |   ------------------------------------------------------------------------ |
+    |   These variables provide the specific colors for your custom violet       |
+    |   theme when dark mode is active.                                          |
+    ------------------------------------------------------------------------------
+    */
+    & {
+      --nc-bg-1: #1e003a;
+      --nc-tx-1: #d8bfd8;
+      --nc-header-bg: #272041;
+      --nc-border-color: #3b3a5b;
+    }
+
+    /* Dark Mode Overrides */
+
+    #year-sticker {
+      background-color: #831843;
+      color: #fce7f3;
+      border: 1px dashed #be185d;
+      box-shadow: 2px 3px 0px rgba(0, 0, 0, 0.4);
+    }
+    #year-sticker::before {
+      background-color: rgba(255, 255, 255, 0.15);
+    }
+
+    /*
+    ------------------------------------------------------------------------------
+    |   Part B: Generic Gray Theme & Base Style Overrides                        |
+    |   ------------------------------------------------------------------------ |
+    |   This section contains styles for a complete, gray-based theme.           |
+    |   NOTE: Because these rules are inside the dark-mode media query, they     |
+    |   are more specific than the global styles that use the variables from     |
+    |   Part A. This means they will override the custom violet theme,           |
+    |   resulting in a gray appearance for the page background, text, cell       |
+    |   colors, etc.                                                             |
+    ------------------------------------------------------------------------------
+    */
+
+    /* --- Component: Custom Tooltip --- */
+    .custom-tooltip {
+      background-color: #374151;
+      border-color: #4b5563;
+    }
+    /* --- Difficulty Lamp (Dark Mode) --- */
+    .lamp-white {
+      background-color: #e5e7eb;
+    } /* gray-200 */
+    .lamp-green {
+      background-color: #22c55e;
+    } /* green-500 */
+    .lamp-yellow {
+      background-color: #eab308;
+    } /* yellow-500 */
+    .lamp-orange {
+      background-color: #f97316;
+    } /* orange-500 */
+    .lamp-red {
+      background-color: #ef4444;
+    } /* red-500 */
+    .lamp-violet {
+      background-color: #a78bfa;
+    }
+    .lamp-blue {
+      background-color: #1447e6;
+    }
+    .lamp-gray {
+      background-color: #6b7280;
+    } /* gray-500 */
+    .lamp-magenta {
+      background-color: #c026d3;
+    }
+
+    /* --- Sudoku Grid (Gray Theme) --- */
+    .sudoku-cell {
+      border-color: #4b5563 !important; /* gray-600 */
+      /* background-color: #1f2937; gray-800 */
+      position: relative;
+    }
+
+    /* FIX: This new rule ensures the vertical 3x3 box borders use the theme color. */
+    .sudoku-grid .grid-row .sudoku-cell:nth-child(3),
+    .sudoku-grid .grid-row .sudoku-cell:nth-child(6) {
+      border-right-color: var(--nc-tx-1) !important;
+    }
+    .sudoku-cell .given-value {
+      color: var(--color-gray-200) !important;
+    }
+    .sudoku-cell .user-value {
+      color: var(--color-blue-300) !important;
+    }
+
+    .pencil-mark {
+      color: var(--color-gray-300);
+    }
+
+    .control-btn.active,
+    .control-btn.active-green,
+    .control-btn.active-red,
+    .control-btn.active-blue {
+      border-color: #4b5563 !important;
+    }
+
+    /* Apply hover effect for inactive control buttons in dark mode */
+    #mode-toggle-btn:not(.active):not(.active-green):hover,
+    [data-mode="color"]:not(.active):not(.active-green):not(.active-red):not(
+        .active-blue
+      ):hover,
+    #format-toggle-btn:not(.active):hover,
+    #expt-mode-btn:not(.active-green):hover,
+    #vague-hint-btn:hover {
+      background-color: #4b5563 !important; /* gray-600 */
+    }
+
+    /*
+    ------------------------------------------------------------------------------
+    |   Part C: Specific Component Adjustments for Dark Mode                     |
+    |   ------------------------------------------------------------------------ |
+    |   These rules are finer-grained adjustments for specific elements like     |
+    |   buttons, highlights, and states.                                         |
+    ------------------------------------------------------------------------------
+    */
+
+    /* --- Sudoku Cell States & Highlights --- */
+    .sudoku-cell.selected {
+      outline-color: #3b82f6; /* blue-500 */
+    }
+    .sudoku-cell.selected-green {
+      outline-color: #c084fc; /* violet-400 */
+    }
+    .sudoku-cell.invalid .user-value {
+      background-color: #7f1d1d !important; /* darker red */
+      color: #fecaca; /* keep some contrast */
+    }
+    .is-solved .sudoku-cell {
+      background-color: #064e3b !important; /* A dark, muted green */
+    }
+    .sudoku-cell.highlighted.has-color {
+      box-shadow: inset 0 0 0 3px rgba(250, 204, 21, 0.12);
+    }
+    .sudoku-cell.highlighted:not(.has-color) {
+      background-color: #374151; /* gray-700 */
+    }
+    .sudoku-cell.highlighted.has-color::after {
+      border: 3px solid rgba(250, 204, 21, 0.1); /* softer glow */
+    }
+    .pencil-grid.cand-highlighted {
+      --cand-hl-fill: #d1d5db;
+      --cand-hl-ink: #111827;
+    }
+
+    .draw-line,
+    .draw-endpoint {
+      opacity: 0.65;
+    }
+
+    /* --- Specific Buttons & Controls --- */
+    .color-btn.selected {
+      outline: 3px solid var(--color-blue-300) !important;
+      outline-offset: 2px;
+    }
+
+    /* --- Forms & Misc UI --- */
+    select {
+      background-color: #374151;
+      color: #f3f4f6;
+      border-color: #4b5563;
+    }
+    .shortcut-highlight {
+      color: var(--color-orange-400);
+    }
+  }
+
+  /*
+  ================================================================================
+  |   5. RESPONSIVE STYLES                                                       |
+  ================================================================================
+  */
+  @media (max-width: 550px) {
+    /* Reduce pencil mark font size to fit smaller cells */
+    .pencil-grid {
+      font-size: clamp(11px, 3.5vw, 15px) !important;
+      line-height: 0.9 !important;
+    }
+
+    .pencil-mark {
+      /* Adjust these clamp values if you want them larger/smaller */
+      /* clamp(MIN, PREFERRED, MAX) */
+      font-size: clamp(10px, 3.6vw, 17px) !important;
+    }
+  }
+
+  @media (min-width: 880px) {
+    #puzzle-string {
+      min-height: 3rem !important;
+      max-height: clamp(3rem, 70vw - 35rem, 13.5rem) !important;
+      overflow-y: auto !important; /* Enable vertical scroll if max is reached */
+
+      white-space: pre !important;
+      overflow-wrap: normal !important;
+      word-wrap: normal !important;
+      word-break: keep-all !important;
+
+      font-variant-ligatures: none !important;
+      font-feature-settings:
+        "liga" 0,
+        "clig" 0 !important; /* Fallback for older browsers */
+    }
+  }
+
+  /* --- Preferences Modal Drag & Drop --- */
+  .sortable-item.dragging {
+    opacity: 0.6;
+    background-color: #f3f4f6 !important;
+    box-shadow: inset 0 0 0 2px var(--color-blue-500) !important;
+  }
+  html.dark .sortable-item.dragging {
+    background-color: #374151 !important;
+  }
 }
 
-/*
-================================================================================
-|   1. GLOBAL & BASE STYLES                                                    |
-================================================================================
-*/
-body {
-  background-color: var(--nc-bg-1);
-  color: var(--nc-tx-1);
-}
-
-/* Override Tailwind classes for main container & text */
-.bg-white {
-  background-color: var(--nc-header-bg) !important;
-}
-
-/* Forms */
-select,
-input[type="text"] {
-  background-color: var(--nc-header-bg);
-  border-color: var(--nc-border-color);
-  color: var(--nc-tx-1);
-}
-
-/* Disabled Buttons */
+/* Outside the layer: beats every utility, yet an important utility (disabled:...!) can still override it. */
 button:disabled {
   background-color: var(--nc-border-color) !important;
   color: var(--nc-tx-1) !important;
@@ -60,1709 +940,4 @@ button:disabled {
 }
 button:disabled:hover {
   background-color: var(--nc-border-color) !important;
-}
-
-/* --- Component: Year Sticker --- */
-/* --- Animation: Wiggle --- */
-@keyframes sticker-wiggle {
-  0% {
-    transform: rotate(-12deg) scale(1);
-  }
-  25% {
-    transform: rotate(-20deg) scale(1.1);
-  }
-  50% {
-    transform: rotate(-5deg) scale(1.1);
-  }
-  75% {
-    transform: rotate(-15deg) scale(1.1);
-  }
-  100% {
-    transform: rotate(-12deg) scale(1);
-  }
-}
-
-#year-sticker {
-  font-family: "Fira Code", monospace;
-  display: inline-block;
-  position: relative;
-
-  vertical-align: middle;
-
-  font-size: 0.6em;
-  font-weight: bold;
-
-  transform: rotate(-12deg) translateY(-2px);
-  margin-left: 0.75rem;
-  padding: 0.2rem 0.5rem;
-  border-radius: 2px;
-
-  /* smooth slide animation */
-  max-width: 6.25rem;
-  overflow: hidden;
-
-  transition:
-    max-width 0.8s ease,
-    max-height 0.8s ease,
-    margin-left 0.8s ease,
-    padding 0.8s ease,
-    color 0.8s ease;
-
-  cursor: help;
-  user-select: none;
-
-  background-color: #fdf2f8;
-  color: #9d174d;
-  border: 1px dashed #f472b6;
-  box-shadow: 2px 3px 0px rgba(157, 23, 77, 0.15);
-}
-
-/* --- Tape Effect --- */
-#year-sticker::before {
-  content: "";
-  position: absolute;
-  top: -0.5rem;
-  left: 62%;
-  transform: translateX(-50%) rotate(-5deg);
-  width: 1rem;
-  height: 2rem;
-  background-color: rgba(255, 255, 255, 0.4);
-  border-left: 1px solid rgba(255, 255, 255, 0.3);
-  border-right: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-  z-index: 10;
-}
-
-#year-sticker:hover {
-  animation: sticker-wiggle 0.4s ease-in-out;
-}
-
-/* --- Animation: Sticker Fall --- */
-@keyframes sticker-drop-anim {
-  0% {
-    transform: rotate(-12deg) translateY(-2px);
-    opacity: 1;
-  }
-  20% {
-    /* The "snap" moment - it peels away slightly */
-    transform: rotate(5deg) translateY(10px) scale(1.1);
-  }
-  100% {
-    /* The drop - falls way off screen and fades out */
-    transform: rotate(45deg) translateY(120vh);
-    opacity: 0;
-  }
-}
-
-/* The falling animation class (Make sure you updated the ID selector as discussed before) */
-#year-sticker.sticker-falling {
-  animation: sticker-drop-anim 1.5s ease-in forwards;
-  pointer-events: none;
-  cursor: default;
-  z-index: 100;
-}
-
-#year-sticker.sticker-collapsed {
-  max-width: 0;
-  max-height: 0;
-  margin-left: 0;
-  padding: 0;
-  border: none !important;
-  color: transparent;
-  box-shadow: none;
-  overflow: hidden;
-}
-
-/*
-================================================================================
-|   2. LAYOUT                                                                  |
-================================================================================
-*/
-
-/* Message Area for displaying information to the user */
-#message-area {
-  min-height: 3rem;
-  max-height: 6rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  overflow-y: auto;
-}
-
-/* Readout shown while the solver engine evaluates a puzzle */
-.solver-progress {
-  font-variant-numeric: tabular-nums;
-}
-
-/* --- Responsive Horizontal Layout --- */
-.max-w-5xl {
-  /* Req 4: Reduced max-width to shrink overall scale for 16:9 screens */
-  max-width: 64rem;
-}
-
-.layout-wrapper {
-  display: flex;
-  flex-direction: column;
-}
-
-.left-col {
-  flex: 1;
-  width: 100%;
-  max-width: 100%;
-  margin: 0 auto;
-}
-
-@media (min-width: 550px) {
-  .left-col {
-    max-width: 38rem; /* Restricts the grid, adding natural horizontal padding */
-  }
-}
-
-.right-col {
-  flex: 1;
-  width: 100%;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.numpad-grid {
-  display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
-  gap: 0.25rem;
-}
-
-/* --- Fix for Numpad Visibility in Solver Mode --- */
-.numpad-grid.hidden {
-  display: none !important;
-}
-
-.offline-cache-dot {
-  position: absolute;
-  right: 0.3rem;
-  bottom: 0.3rem;
-  width: 0.5rem;
-  height: 0.5rem;
-  border: 1px solid white;
-  border-radius: 9999px;
-  background: #22c55e;
-}
-
-html.dark .offline-cache-dot {
-  border-color: #111827;
-}
-
-.install-cache-dot {
-  display: none;
-}
-
-.theme-toggle-icon {
-  display: block;
-  flex: 0 0 1.25rem;
-  width: 1.25rem;
-  height: 1.25rem;
-  opacity: 0.55;
-  transition:
-    opacity 0.15s ease,
-    filter 0.15s ease;
-}
-
-#theme-toggle:hover .theme-toggle-icon {
-  opacity: 1;
-  filter: drop-shadow(0 0 2px currentColor);
-}
-
-/*
-================================================================================
-|   3. COMPONENTS                                                              |
-================================================================================
-*/
-
-/* --- Component: Custom Tooltip --- */
-.custom-tooltip {
-  position: fixed;
-  /* Preference and other dialogs use z-index 100. */
-  z-index: 200;
-  border-radius: 0.375rem; /* rounded-md */
-  padding: 0.5rem 0.75rem; /* px-3 py-2 */
-  font-size: 0.875rem; /* text-sm */
-  font-weight: 600; /* font-semibold */
-  pointer-events: none;
-  opacity: 0;
-  transform: scale(0.9) translateY(4px);
-  transition:
-    opacity 150ms ease-in-out,
-    transform 150ms ease-in-out;
-
-  /* Light mode styles */
-  background-color: #e5e7eb;
-  border: 1px solid #4b5563;
-  color: var(--nc-tx-1);
-  box-shadow:
-    0 4px 6px -1px rgb(0 0 0 / 0.1),
-    0 2px 4px -2px rgb(0 0 0 / 0.1);
-}
-
-.custom-tooltip.visible {
-  opacity: 1;
-  transform: scale(1) translateY(0);
-}
-
-/* --- Component: Difficulty Lamp --- */
-#difficulty-lamp {
-  width: 0.75rem; /* 12px */
-  height: 2rem; /* 32px */
-  border-radius: 0.25rem; /* 4px */
-  border: 2px solid var(--nc-tx-1);
-  transition: background-color 0.3s ease;
-  flex-shrink: 0; /* Prevents the lamp from shrinking */
-}
-.lamp-white {
-  background-color: #ffffff;
-}
-.lamp-green {
-  background-color: #4ade80;
-}
-.lamp-yellow {
-  background-color: #facc15;
-}
-.lamp-orange {
-  background-color: #fb923c;
-}
-.lamp-red {
-  background-color: #f87171;
-}
-.lamp-violet {
-  background-color: #8b5cf6;
-}
-.lamp-blue {
-  background-color: #2563eb;
-}
-.lamp-gray {
-  background-color: #9ca3af;
-}
-.lamp-black {
-  background-color: #111827;
-}
-.lamp-magenta {
-  background-color: #d946ef;
-}
-/* --- Component: Sudoku Grid & Cells --- */
-.sudoku-cell {
-  width: 11.11%;
-  padding-bottom: 11.11%;
-  position: relative;
-  border: 1px solid var(--nc-border-color);
-  transition: background-color 0.2s ease;
-  cursor: pointer;
-}
-
-.sudoku-cell .cell-content {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.75rem;
-}
-
-.sudoku-cell .user-value {
-  color: var(--color-indigo-600);
-  font-weight: 450;
-  font-size: clamp(1.1rem, 7cqi, 2.2rem);
-}
-
-.sudoku-cell .given-value {
-  color: var(--nc-tx-1);
-  font-weight: 600;
-  font-size: clamp(1.1rem, 7cqi, 2.2rem);
-}
-
-.sudoku-cell.invalid .user-value {
-  background-color: #fecaca;
-}
-
-/* -- Cell States -- */
-.sudoku-cell.selected {
-  outline: 3px solid var(--color-indigo-500);
-  outline-offset: -3px;
-  z-index: auto !important;
-}
-
-@media (prefers-color-scheme: light) {
-  .sudoku-cell.selected {
-    outline: 3px solid var(--color-indigo-600);
-    outline-offset: -3px;
-    z-index: auto !important;
-  }
-}
-
-.sudoku-cell.selected-green {
-  outline: 3px solid #c084fc;
-  outline-offset: -3px;
-  z-index: auto !important;
-}
-
-/* -- Highlighting Behavior -- */
-/* Default highlight for cells without a custom color */
-.sudoku-cell.highlighted:not(.has-color) {
-  background-color: #f6cefc;
-}
-
-/* For cells that have a custom color, use an inset shadow to avoid overwriting the color */
-.sudoku-cell.highlighted.has-color {
-  box-shadow: inset 0 0 0 3px rgba(250, 204, 21, 0.18);
-}
-
-/* Add a glow effect to colored cells when highlighted */
-.sudoku-cell.highlighted.has-color::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  border: 3px solid rgba(250, 204, 21, 0.6); /* yellow glow */
-  pointer-events: none; /* don't block clicks */
-}
-
-.pencil-grid.cand-highlighted {
-  --cand-hl-fill: #374151;
-  --cand-hl-ink: #ffffff;
-  position: relative;
-}
-
-.pencil-grid.cand-highlighted::before {
-  --inset: 0.5px;
-  --edge-inset: 0.5px;
-  content: "";
-  position: absolute;
-  left: calc(
-    var(--cand-hl-col, 0) * 100% / 3 +
-      max(var(--inset), (1 - var(--cand-hl-col, 0)) * var(--edge-inset))
-  );
-  top: calc(
-    var(--cand-hl-row, 0) * 100% / 3 +
-      max(var(--inset), (1 - var(--cand-hl-row, 0)) * var(--edge-inset))
-  );
-  width: calc(
-    100% / 3 -
-      max(var(--inset), (1 - var(--cand-hl-col, 0)) * var(--edge-inset)) -
-      max(var(--inset), (var(--cand-hl-col, 0) - 1) * var(--edge-inset))
-  );
-  height: calc(
-    100% / 3 -
-      max(var(--inset), (1 - var(--cand-hl-row, 0)) * var(--edge-inset)) -
-      max(var(--inset), (var(--cand-hl-row, 0) - 1) * var(--edge-inset))
-  );
-  border-radius: 3px;
-  background: var(--cand-hl-fill);
-  pointer-events: none;
-}
-
-.sudoku-cell.selected .pencil-grid.cand-highlighted::before,
-.sudoku-cell.selected-green .pencil-grid.cand-highlighted::before {
-  --edge-inset: 2px;
-}
-
-.pencil-grid.cand-highlighted .pencil-mark.cand-hl {
-  opacity: 1;
-  color: var(--cand-hl-ink) !important;
-  -webkit-text-fill-color: var(--cand-hl-ink) !important;
-  background: none !important;
-}
-
-.pencil-grid.cand-highlighted .pencil-mark.cand-hl.cand-circle::before {
-  box-shadow:
-    0 0 0 1px var(--cand-hl-ink),
-    inset 0 0 0 1px var(--cand-hl-ink);
-}
-
-.pencil-grid.cand-highlighted .pencil-mark.cand-hl.cand-slash::after {
-  filter: drop-shadow(0 0 1px var(--cand-hl-ink))
-    drop-shadow(0 0 1px var(--cand-hl-ink));
-}
-
-/* -- 3x3 Box Borders -- */
-.sudoku-grid .grid-row .sudoku-cell:nth-child(3),
-.sudoku-grid .grid-row .sudoku-cell:nth-child(6) {
-  border-right: 3px solid var(--nc-tx-1);
-}
-
-.sudoku-grid .grid-row:nth-child(3),
-.sudoku-grid .grid-row:nth-child(6) {
-  border-bottom: 3px solid var(--nc-tx-1);
-}
-
-/* --- Component: Pencil Marks --- */
-.pencil-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr); /* NEW: Fixes vertical grid slots */
-  width: 100%;
-  height: 100%;
-  font-size: clamp(11px, 2.5vw, 0.95rem);
-  text-align: center;
-  line-height: 1;
-}
-
-.pencil-mark {
-  display: flex; /* NEW */
-  align-items: center; /* NEW: Vertically center */
-  justify-content: center; /* NEW: Horizontally center */
-  font-weight: bold;
-  overflow: hidden; /* NEW: Clips content if it accidentally overflows */
-  color: var(--color-gray-700);
-  opacity: 0.75;
-  transition:
-    opacity 0.2s ease,
-    color 0.2s ease;
-  font-size: clamp(0.8rem, 3.2cqi, 1.2rem);
-}
-
-.pencil-mark[style*="color"] {
-  opacity: 1;
-}
-
-/* --- Component: Candidate Markers (Circle / Slash) --- */
-/* Colors come from markColorPalette as inline custom properties. */
-.cand-circle,
-.cand-slash {
-  position: relative;
-  opacity: 1;
-}
-
-.cand-circle::before,
-.cand-slash::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 88%;
-  aspect-ratio: 1 / 1;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-.cand-circle::before {
-  border: 0.15625rem solid var(--cand-circle-color, #ef4444);
-  border-radius: 50%;
-}
-
-.cand-slash::after {
-  background-image:
-    linear-gradient(
-      to bottom right,
-      transparent calc(50% - 0.05625rem),
-      var(--cand-slash-color, #ef4444) calc(50% - 0.075rem),
-      var(--cand-slash-color, #ef4444) calc(50% + 0.075rem),
-      transparent calc(50% + 0.05625rem)
-    ),
-    linear-gradient(
-      to bottom left,
-      transparent calc(50% - 0.05625rem),
-      var(--cand-slash-color, #ef4444) calc(50% - 0.075rem),
-      var(--cand-slash-color, #ef4444) calc(50% + 0.075rem),
-      transparent calc(50% + 0.05625rem)
-    );
-}
-
-/* --- Component: Controls & Buttons --- */
-.control-btn.active {
-  background-color: var(--color-indigo-600) !important;
-  color: white;
-  border-color: var(--nc-accent-color);
-}
-
-@media (prefers-color-scheme: light) {
-  .control-btn.active {
-    background-color: var(--color-indigo-500) !important;
-  }
-}
-
-.control-btn.active-green {
-  background-color: #c084fc !important;
-  color: white;
-  border-color: #c084fc;
-}
-
-.control-btn.active-red {
-  background-color: #e11d48 !important;
-  color: white;
-  border-color: #e11d48;
-}
-.control-btn.active-blue {
-  background-color: #2563eb !important;
-  color: white;
-  border-color: #2563eb;
-}
-.color-btn.selected {
-  outline: 3px solid var(--nc-accent-color);
-  outline-offset: 2px;
-}
-
-#clear-btn {
-  background-color: #fef2f2 !important;
-  border-color: #fca5a5 !important;
-  color: #b91c1c !important;
-}
-
-#clear-btn:hover {
-  background-color: #fee2e2 !important;
-}
-
-.control-btn:not(.active):not(.active-green):not(.active-red):not(
-    .active-blue
-  ):hover,
-#undo-btn:hover,
-#redo-btn:hover,
-#clear-colors-btn:hover {
-  background-color: var(--nc-border-color) !important;
-}
-
-/* --- Component: Puzzle Completion Buttons --- */
-.puzzle-action-button {
-  /* Spacing */
-  padding: 0.25rem 0.75rem; /* px-3 py-1 */
-  margin-left: 0.5rem; /* Adds a little space next to the text */
-
-  /* Appearance */
-  -webkit-appearance: none; /* NEW: Fixes rounded corners on iOS/Mobile Safari */
-  appearance: none; /* NEW: Standard reset for other mobile browsers */
-
-  border-radius: var(--radius-md);
-  font-weight: var(--font-weight-bold);
-  color: var(--nc-text-light); /* Light text for contrast */
-  background-color: var(--nc-accent-color);
-  border: 1px solid transparent;
-  box-shadow:
-    0 1px 3px 0 rgba(0, 0, 0, 0.1),
-    0 1px 2px -1px rgba(0, 0, 0, 0.1);
-
-  /* Interactivity */
-  transition: all 150ms ease-in-out;
-  cursor: pointer;
-}
-
-.puzzle-action-button:hover {
-  background-color: var(--nc-accent-hover-color);
-  box-shadow:
-    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 2px 4px -2px rgba(0, 0, 0, 0.1);
-  transform: translateY(-1px);
-}
-
-/* --- Component: Modals --- */
-#candidate-modal,
-#date-modal {
-  background-color: rgba(0, 0, 0, 0.5);
-  z-index: 50;
-}
-
-#resume-modal,
-#hint-confirm-modal,
-#solver-confirm-modal,
-#solver-first-time-modal,
-#copy-modal,
-#format-confirm-modal,
-#share-modal,
-#reset-confirm-modal,
-#preferences-modal,
-#install-help-modal,
-#autopencil-confirm-modal {
-  background-color: rgba(0, 0, 0, 0.5);
-  z-index: 100; /* Beats pencil marks (z-index: 30) */
-}
-
-/* Add padding and rounded corners to modal action buttons */
-#reset-confirm-btn,
-#reset-cancel-btn,
-#pref-save-btn,
-#pref-cancel-btn,
-#pref-default-btn {
-  border-radius: var(--radius-md); /* Rounds the edges */
-  padding: 0.375rem 1.25rem; /* Adds vertical and horizontal spacing */
-  transition: all 0.15s ease-in-out; /* Smooth hover effect */
-}
-
-#hint-confirm-modal {
-  background-color: rgba(0, 0, 0, 0.5);
-  z-index: 100; /* Increased to 100 to match the HTML intent and beat pencil marks (30) */
-}
-#candidate-modal > div,
-#date-modal > div {
-  background-color: var(--nc-header-bg);
-  border: 1px solid var(--nc-border-color);
-}
-
-/* Start the Preferences Modal where a full-height one would, so the short
-   General tab keeps the tab row in place when switching tabs */
-#preferences-modal {
-  align-items: flex-start;
-  padding-top: 7.5vh;
-}
-
-/* Constrain the Preferences Modal height */
-#preferences-modal > div {
-  max-height: 85vh;
-  display: flex;
-  flex-direction: column;
-}
-
-/* Scroll all preference fields together while keeping the actions visible. */
-#preferences-scroll-container {
-  flex: 1 1 0%;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-right: 0.5rem;
-}
-
-#technique-list-container {
-  margin-bottom: 1rem;
-}
-
-/* Make the score input boxes more round */
-.tech-score-input {
-  border-radius: var(--radius-md) !important;
-}
-
-#candidate-grid button:not(:disabled):hover {
-  background-color: var(--nc-border-color) !important;
-}
-
-#date-cancel-btn,
-#close-modal-btn {
-  background-color: transparent;
-  border: 1px solid var(--nc-border-color);
-  color: var(--nc-tx-1);
-}
-#date-cancel-btn:hover,
-#close-modal-btn:hover {
-  background-color: var(--nc-border-color);
-}
-
-/* Drawing Layer */
-#drawing-layer {
-  z-index: 10;
-}
-
-/* Pencil Marks: Elevate above the drawing layer to ensure readability */
-.pencil-mark {
-  position: relative;
-  z-index: 30;
-  /* ensure pointer events still work for clicking */
-  pointer-events: auto;
-}
-
-/* Base Line Style */
-.draw-line {
-  opacity: 0.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: d 0.1s ease; /* Smooth movement for preview */
-}
-
-.draw-endpoint {
-  opacity: 0.2;
-}
-
-/* Line Styles */
-.draw-line.solid {
-  stroke-width: 0.5rem; /* Thick */
-}
-
-.draw-line.dash {
-  stroke-width: 0.25rem; /* Thin */
-  stroke-dasharray: 0.375rem 0.375rem;
-}
-
-/* Ensure the grid container is relative so absolute SVG works */
-.sudoku-grid {
-  position: relative;
-  container-type: inline-size;
-}
-
-/* --- TLG (manual Truth/Link editor) --- */
-:root {
-  --tlg-row: #7c3aed;
-  --tlg-col: #059669;
-  --tlg-box: #b45309;
-  --tlg-box-link: #92400e;
-  --tlg-cell: #0284c7;
-  --tlg-sat: #111827;
-  --tlg-kill: #f97316;
-  --tlg-cannibal: #dc2626;
-  --tlg-live: #16a34a;
-  --tlg-aur: #db2777;
-  --tlg-vset: #0d9488;
-  --tlg-perm: #2563eb;
-  --tlg-pending: var(--nc-accent-color);
-  --tlg-panel-bg: #ffffff;
-  --tlg-panel-border: #d1d5db;
-}
-
-html.dark {
-  --tlg-row: #c4b5fd;
-  --tlg-col: #6ee7b7;
-  --tlg-box: #fcd34d;
-  --tlg-box-link: #fbbf24;
-  --tlg-cell: #7dd3fc;
-  --tlg-sat: #f9fafb;
-  --tlg-kill: #fb923c;
-  --tlg-cannibal: #f87171;
-  --tlg-live: #4ade80;
-  --tlg-aur: #f472b6;
-  --tlg-vset: #5eead4;
-  --tlg-perm: #93c5fd;
-  --tlg-panel-bg: #1f2937;
-  --tlg-panel-border: #4b5563;
-}
-
-/* While TLG is active the user's lines and candidate markers would read as
-   logic objects, so they are hidden rather than removed. */
-.tlg-active #static-lines-group,
-.tlg-active #preview-lines-group,
-.tlg-active .pencil-mark.cand-circle::before,
-.tlg-active .pencil-mark.cand-slash::after {
-  display: none;
-}
-
-/* The highlight box follows the skewed TLG slot instead of the 3x3 grid. */
-.tlg-active .pencil-grid.cand-highlighted::before {
-  display: none;
-}
-.tlg-active .pencil-grid.cand-highlighted .pencil-mark.cand-hl {
-  border-radius: 3px;
-  background: var(--cand-hl-fill) !important;
-}
-
-#tlg-layer .tlg-set {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-#tlg-layer .tlg-row {
-  stroke: var(--tlg-row);
-  fill: var(--tlg-row);
-}
-#tlg-layer .tlg-col {
-  stroke: var(--tlg-col);
-  fill: var(--tlg-col);
-}
-#tlg-layer .tlg-box {
-  stroke: var(--tlg-box);
-  fill: var(--tlg-box);
-}
-#tlg-layer .tlg-cell {
-  stroke: var(--tlg-cell);
-  fill: var(--tlg-cell);
-}
-#tlg-layer path.tlg-truth {
-  fill: none;
-  stroke-opacity: 0.6;
-}
-#tlg-layer rect.tlg-truth {
-  stroke: none;
-  fill-opacity: 0.35;
-}
-#tlg-layer path.tlg-link {
-  fill: none;
-  stroke-opacity: 0.95;
-}
-/* Amber reads lighter than the other set colors at the same opacity. */
-#tlg-layer path.tlg-box.tlg-truth {
-  stroke-opacity: 0.75;
-}
-#tlg-layer path.tlg-box.tlg-link {
-  stroke-opacity: 1;
-}
-#tlg-layer path.tlg-box.tlg-link:not(.tlg-saturated) {
-  stroke: var(--tlg-box-link);
-}
-#tlg-layer rect.tlg-link {
-  fill: none;
-  stroke-width: 0.45;
-}
-#tlg-layer .tlg-saturated {
-  stroke: var(--tlg-sat);
-}
-#tlg-layer .tlg-select-outline {
-  fill: none;
-  stroke: var(--tlg-pending);
-  stroke-width: 1.5;
-  stroke-opacity: 0.45;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-#tlg-layer .tlg-mark {
-  stroke: none;
-}
-#tlg-layer .tlg-aur-mark {
-  fill: var(--tlg-aur);
-}
-#tlg-layer .tlg-vset-mark {
-  fill: var(--tlg-vset);
-}
-#tlg-layer .tlg-badge {
-  fill: none;
-  stroke-width: 0.35;
-  stroke-linecap: round;
-}
-#tlg-layer .tlg-kill-x {
-  stroke-width: 0.13125rem;
-  stroke-linecap: butt;
-  vector-effect: non-scaling-stroke;
-}
-#tlg-layer .tlg-kill-external {
-  stroke: var(--tlg-kill);
-}
-#tlg-layer .tlg-kill-cannibal {
-  stroke: var(--tlg-cannibal);
-}
-#tlg-layer circle.tlg-live {
-  stroke: var(--tlg-live);
-  stroke-width: 0.45;
-  fill: var(--tlg-live);
-  fill-opacity: 0.2;
-}
-#tlg-layer .tlg-pending {
-  fill: none;
-  stroke: var(--tlg-pending);
-  stroke-width: 0.35;
-  stroke-dasharray: 0.8 0.5;
-}
-
-.tlg-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.6rem;
-  border: 1px solid var(--tlg-panel-border);
-  border-radius: 0.375rem;
-  background: var(--tlg-panel-bg);
-  color: var(--nc-tx-1);
-  font-size: 0.8rem;
-}
-.tlg-panel.hidden {
-  display: none;
-}
-.tlg-row,
-.tlg-section {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-}
-.tlg-section {
-  padding-top: 0.35rem;
-  border-top: 1px solid var(--tlg-panel-border);
-}
-.tlg-btn,
-.tlg-select {
-  min-height: 2rem;
-  padding: 0.2rem 0.55rem;
-  border: 1px solid var(--tlg-panel-border);
-  border-radius: 0.375rem;
-  background: transparent;
-  color: inherit;
-  font-weight: 600;
-  line-height: 1.2;
-}
-.tlg-btn:hover:not(:disabled) {
-  background: var(--nc-border-color);
-}
-.tlg-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.tlg-btn[aria-pressed="true"],
-.tlg-toggle[aria-pressed="true"] {
-  background: var(--nc-accent-color) !important;
-  border-color: var(--nc-accent-color);
-  color: var(--nc-text-light) !important;
-}
-.tlg-toggle:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-#tlg-layer .tlg-perm {
-  fill: var(--tlg-perm);
-  fill-opacity: 0.3;
-  stroke: var(--tlg-perm);
-  stroke-width: 0.35;
-}
-.tlg-summary-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-}
-.tlg-stepper {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-.tlg-step {
-  min-height: 1.5rem;
-  padding: 0 0.4rem;
-}
-.tlg-stepper.hidden {
-  display: none;
-}
-.tlg-section.hidden,
-.tlg-btn.hidden {
-  display: none;
-}
-.tlg-primary:not(:disabled) {
-  background: #16a34a;
-  border-color: #16a34a;
-  color: #ffffff;
-}
-.tlg-danger:not(:disabled) {
-  color: #b91c1c;
-}
-.tlg-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-.tlg-heading {
-  font-weight: 700;
-}
-.tlg-summary {
-  font-weight: 700;
-  font-family: var(--font-mono);
-}
-.tlg-status {
-  min-height: 1.2em;
-}
-.tlg-status-error {
-  color: #dc2626;
-  font-weight: 600;
-}
-.tlg-reason {
-  color: #d97706;
-}
-.tlg-results {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.35rem;
-}
-.tlg-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.2rem 0.6rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--font-mono);
-  font-variant-ligatures: none;
-}
-.tlg-results .tlg-list {
-  max-height: 5.5rem;
-  overflow-y: auto;
-}
-.tlg-empty {
-  opacity: 0.6;
-  font-family: inherit;
-}
-.tlg-list .tlg-kill-external {
-  color: var(--tlg-kill);
-}
-.tlg-list .tlg-kill-cannibal {
-  color: var(--tlg-cannibal);
-}
-.tlg-list .tlg-live {
-  color: var(--tlg-live);
-}
-.tlg-set-summary {
-  font-family: var(--font-mono);
-}
-.tlg-set-list {
-  width: 100%;
-  max-height: 7rem;
-  overflow-y: auto;
-}
-.tlg-set-item {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--tlg-panel-border);
-  border-radius: 0.375rem;
-  border-left-width: 0.25rem;
-}
-.tlg-set-item.tlg-row {
-  border-left-color: var(--tlg-row);
-}
-.tlg-set-item.tlg-col {
-  border-left-color: var(--tlg-col);
-}
-.tlg-set-item.tlg-box {
-  border-left-color: var(--tlg-box);
-}
-.tlg-set-item.tlg-cell {
-  border-left-color: var(--tlg-cell);
-}
-.tlg-set-item.tlg-selected {
-  outline: 2px solid var(--tlg-pending);
-}
-.tlg-set-label,
-.tlg-set-delete {
-  min-height: 1.8rem;
-  padding: 0.1rem 0.4rem;
-  background: transparent;
-  color: inherit;
-}
-.tlg-set-delete {
-  font-weight: 700;
-}
-.tlg-set-delete:hover {
-  color: #dc2626;
-}
-
-.tlg-menu {
-  position: fixed;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.5rem;
-  border: 1px solid var(--tlg-panel-border);
-  border-radius: 0.375rem;
-  background: var(--tlg-panel-bg);
-  color: var(--nc-tx-1);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-  font-size: 0.85rem;
-}
-.tlg-menu-title {
-  font-weight: 700;
-  font-family: var(--font-mono);
-}
-.tlg-menu-row {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-.tlg-menu-row > span {
-  min-width: 3rem;
-  font-weight: 600;
-}
-.tlg-menu-btn {
-  min-height: 2.2rem;
-  min-width: 2.6rem;
-  padding: 0.2rem 0.5rem;
-  border: 1px solid var(--tlg-panel-border);
-  border-radius: 0.375rem;
-  background: transparent;
-  color: inherit;
-}
-.tlg-menu-btn[aria-pressed="true"] {
-  background: var(--nc-accent-color);
-  border-color: var(--nc-accent-color);
-  color: var(--nc-text-light);
-}
-.tlg-menu-close {
-  align-self: flex-end;
-}
-
-.solver-active-textarea {
-  height: 3.5rem !important;
-  min-height: 3rem !important;
-  max-height: 3.5rem !important;
-  overflow-y: hidden !important;
-  white-space: nowrap !important;
-}
-
-.font-calligraphy {
-  font-family: "Satisfy", cursive;
-}
-
-.shortcut-highlight {
-  color: var(--color-indigo-700);
-  font-weight: 600;
-}
-
-#sudoku-title-text,
-#sudoku-title-calligraphy-text,
-#puzzle-string,
-.score-string {
-  font-family: "Fira Code", monospace;
-}
-
-/*
-================================================================================
-|   4. ANIMATIONS                                                              |
-================================================================================
-*/
-@keyframes cell-solve-animation {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.1);
-  }
-}
-
-/* Staggered animation when the puzzle is solved */
-.is-solved .sudoku-cell {
-  background-color: var(--nc-border-color);
-  animation: cell-solve-animation 1s ease-in-out;
-  animation-delay: calc((var(--row) * 9 + var(--col)) * 20ms);
-}
-
-/*
-================================================================================
-|   5. DARK MODE OVERRIDES                                                     |
-================================================================================
-*/
-html.dark {
-  /*
-  ------------------------------------------------------------------------------
-  |   Part A: Custom Violet Theme Variable Definitions                         |
-  |   ------------------------------------------------------------------------ |
-  |   These variables provide the specific colors for your custom violet       |
-  |   theme when dark mode is active.                                          |
-  ------------------------------------------------------------------------------
-  */
-  & {
-    --nc-bg-1: #1e003a;
-    --nc-tx-1: #d8bfd8;
-    --nc-header-bg: #272041;
-    --nc-border-color: #3b3a5b;
-  }
-
-  /* Dark Mode Overrides */
-
-  #year-sticker {
-    background-color: #831843;
-    color: #fce7f3;
-    border: 1px dashed #be185d;
-    box-shadow: 2px 3px 0px rgba(0, 0, 0, 0.4);
-  }
-  #year-sticker::before {
-    background-color: rgba(255, 255, 255, 0.15);
-  }
-
-  /*
-  ------------------------------------------------------------------------------
-  |   Part B: Generic Gray Theme & Base Style Overrides                        |
-  |   ------------------------------------------------------------------------ |
-  |   This section contains styles for a complete, gray-based theme.           |
-  |   NOTE: Because these rules are inside the dark-mode media query, they     |
-  |   are more specific than the global styles that use the variables from     |
-  |   Part A. This means they will override the custom violet theme,           |
-  |   resulting in a gray appearance for the page background, text, cell       |
-  |   colors, etc.                                                             |
-  ------------------------------------------------------------------------------
-  */
-
-  /* --- Component: Custom Tooltip --- */
-  .custom-tooltip {
-    background-color: #374151;
-    border-color: #4b5563;
-  }
-  /* --- Base Page & Text Colors (Gray Theme) --- */
-  .text-gray-800 {
-    color: #f9fafb !important;
-  }
-  .text-gray-700 {
-    color: #f3f4f6 !important;
-  }
-  .text-gray-600 {
-    color: #e5e7eb !important;
-  }
-  .text-gray-500 {
-    color: #d1d5db !important;
-  }
-  .border-green-300 {
-    border-color: #86efac;
-  }
-  .border-gray-300 {
-    border-color: #4b5563 !important; /* gray-600 */
-  }
-  .border-gray-700 {
-    border-color: #374151 !important; /* gray-700 */
-  }
-
-  /* --- Expt button --- */
-  .bg-green-100 {
-    background-color: #064e3b; /* green-950 */
-  }
-
-  /* Use light green text for contrast against the dark background */
-  .text-green-600 {
-    color: var(--color-green-400);
-  }
-
-  /* Bright text for the Expt ON state */
-  .text-green-800 {
-    color: #4ade80 !important; /* bright green-400 */
-  }
-
-  /* Darken the border so it's not a glowing neon line */
-  .border-green-300 {
-    border-color: #14532d; /* green-900 */
-  }
-
-  .text-blue-500 {
-    color: var(--color-blue-300);
-  }
-
-  /* Subtle hover effect */
-  .hover\:bg-green-200:hover {
-    background-color: #14532d; /* green-900 */
-  }
-
-  /* --- Difficulty Lamp (Dark Mode) --- */
-  #difficulty-lamp {
-    border-color: var(--nc-tx-1);
-  }
-  .lamp-white {
-    background-color: #e5e7eb;
-  } /* gray-200 */
-  .lamp-green {
-    background-color: #22c55e;
-  } /* green-500 */
-  .lamp-yellow {
-    background-color: #eab308;
-  } /* yellow-500 */
-  .lamp-orange {
-    background-color: #f97316;
-  } /* orange-500 */
-  .lamp-red {
-    background-color: #ef4444;
-  } /* red-500 */
-  .lamp-violet {
-    background-color: #a78bfa;
-  }
-  .lamp-blue {
-    background-color: #1447e6;
-  }
-  .lamp-gray {
-    background-color: #6b7280;
-  } /* gray-500 */
-  .lamp-magenta {
-    background-color: #c026d3;
-  }
-
-  /* --- Sudoku Grid (Gray Theme) --- */
-  .sudoku-cell {
-    border-color: #4b5563 !important; /* gray-600 */
-    /* background-color: #1f2937; gray-800 */
-    position: relative;
-  }
-
-  /* FIX: This new rule ensures the vertical 3x3 box borders use the theme color. */
-  .sudoku-grid .grid-row .sudoku-cell:nth-child(3),
-  .sudoku-grid .grid-row .sudoku-cell:nth-child(6) {
-    border-right-color: var(--nc-tx-1) !important;
-  }
-  .sudoku-cell .given-value {
-    color: var(--color-gray-200) !important;
-  }
-  .sudoku-cell .user-value {
-    color: var(--color-blue-300) !important;
-  }
-
-  .pencil-mark {
-    color: var(--color-gray-300);
-  }
-
-  /* Apply hover effect for inactive control buttons in dark mode */
-  #mode-toggle-btn:not(.active):not(.active-green):hover,
-  [data-mode="color"]:not(.active):not(.active-green):not(.active-red):not(
-      .active-blue
-    ):hover,
-  #format-toggle-btn:not(.active):hover,
-  #expt-mode-btn:not(.active-green):hover,
-  #vague-hint-btn:hover {
-    background-color: #4b5563 !important; /* gray-600 */
-  }
-
-  /* --- Modals & Info (Gray Theme) --- */
-  #date-modal > div,
-  #candidate-modal > div {
-    background-color: #1f2937 !important; /* gray-800 */
-    color: #f3f4f6 !important; /* gray-100 */
-    border: 1px solid #4b5563; /* gray-600 */
-  }
-  #resume-modal > div,
-  #copy-modal > div,
-  #format-confirm-modal > div,
-  #share-modal > div,
-  #reset-confirm-modal > div,
-  #image-import-discard > div,
-  #preferences-modal > div,
-  #install-help-modal > div,
-  #autopencil-confirm-modal > div {
-    background-color: #1f2937 !important; /* gray-800 */
-    color: #f3f4f6 !important; /* gray-100 */
-    border: 1px solid #4b5563; /* gray-600 */
-  }
-
-  #resume-modal h3 {
-    color: #f3f4f6 !important; /* gray-100 */
-  }
-
-  #resume-modal p,
-  #resume-modal span {
-    color: #d1d5db !important; /* gray-300 */
-  }
-
-  /* Resume Button (Blue) */
-  #resume-btn {
-    background-color: #2563eb !important; /* blue-600 */
-    color: #ffffff !important;
-  }
-  #resume-btn:hover {
-    background-color: #3b82f6 !important; /* blue-500 */
-  }
-
-  /* New Game Button (Gray) */
-  #new-game-btn {
-    background-color: #374151 !important; /* gray-700 */
-    color: #e5e7eb !important; /* gray-200 */
-  }
-  #new-game-btn:hover {
-    background-color: #4b5563 !important; /* gray-600 */
-  }
-
-  #puzzle-info {
-    color: #b6bcc5;
-  }
-
-  #copy-btn {
-    background-color: #6366f1 !important; /* Bright Indigo-500 */
-    color: #ffffff !important;
-    border: 1px solid #818cf8 !important; /* Lighter Indigo-400 border to make it pop */
-  }
-
-  #copy-btn:hover {
-    background-color: #818cf8 !important; /* Indigo-400 on hover */
-  }
-
-  #copy-image-btn {
-    background-color: #a855f7 !important; /* Lighter purple for dark mode */
-    border: 1px solid #c084fc !important;
-  }
-
-  #copy-image-btn:hover {
-    background-color: #c084fc !important;
-  }
-
-  #autopencil-confirm-btn {
-    background-color: #4f46e5 !important; /* Indigo-600 */
-  }
-  #autopencil-confirm-btn:hover {
-    background-color: #4338ca !important; /* Indigo-700 */
-  }
-
-  #autopencil-cancel-btn {
-    background-color: #374151 !important; /* Gray-700 */
-    color: #f3f4f6 !important; /* Gray-100 */
-  }
-  #autopencil-cancel-btn:hover {
-    background-color: #4b5563 !important; /* Gray-600 */
-  }
-
-  /*
-  ------------------------------------------------------------------------------
-  |   Part C: Specific Component Adjustments for Dark Mode                     |
-  |   ------------------------------------------------------------------------ |
-  |   These rules are finer-grained adjustments for specific elements like     |
-  |   buttons, highlights, and states.                                         |
-  ------------------------------------------------------------------------------
-  */
-
-  /* --- Sudoku Cell States & Highlights --- */
-  .sudoku-cell.selected {
-    outline-color: #3b82f6; /* blue-500 */
-  }
-  .sudoku-cell.selected-green {
-    outline-color: #c084fc; /* violet-400 */
-  }
-  .sudoku-cell.invalid .user-value {
-    background-color: #7f1d1d !important; /* darker red */
-    color: #fecaca; /* keep some contrast */
-  }
-  .is-solved .sudoku-cell {
-    background-color: #064e3b !important; /* A dark, muted green */
-  }
-  .sudoku-cell.highlighted.has-color {
-    box-shadow: inset 0 0 0 3px rgba(250, 204, 21, 0.12);
-  }
-  .sudoku-cell.highlighted:not(.has-color) {
-    background-color: #374151; /* gray-700 */
-  }
-  .sudoku-cell.highlighted.has-color::after {
-    border: 3px solid rgba(250, 204, 21, 0.1); /* softer glow */
-  }
-  .pencil-grid.cand-highlighted {
-    --cand-hl-fill: #d1d5db;
-    --cand-hl-ink: #111827;
-  }
-
-  .draw-line,
-  .draw-endpoint {
-    opacity: 0.65;
-  }
-
-  /* --- Specific Buttons & Controls --- */
-  #auto-pencil-btn {
-    background-color: var(--color-indigo-700);
-  }
-  #auto-pencil-btn:hover {
-    background-color: #3730a3;
-  }
-  #solve-btn {
-    background-color: var(--color-green-700);
-  }
-  #solve-btn:hover {
-    background-color: #166534;
-  }
-  #solver-link-container a {
-    background-color: var(--color-orange-700);
-  }
-  #solver-link-container a:hover {
-    background-color: #7c2d12;
-  }
-  #clear-btn {
-    background-color: #7f1d1d !important;
-    border-color: #ef4444 !important;
-    color: #fecaca !important;
-  }
-  #clear-btn:hover {
-    background-color: #991b1b !important;
-  }
-  #undo-btn:hover,
-  #redo-btn:hover,
-  #clear-colors-btn:hover {
-    background-color: #4b5563 !important;
-  }
-  .color-btn.selected {
-    outline: 3px solid var(--color-blue-300) !important;
-    outline-offset: 2px;
-  }
-  #date-cancel-btn,
-  #close-modal-btn,
-  #hint-cancel-btn,
-  #solver-cancel-btn,
-  #solver-first-time-cancel-btn,
-  #copy-cancel-btn,
-  #format-cancel-btn,
-  #share-cancel-btn,
-  #reset-cancel-btn,
-  #completion-cancel-btn,
-  #share-back-btn,
-  #pref-cancel-btn {
-    background-color: #4b5563;
-    color: #e5e7eb;
-  }
-
-  #date-cancel-btn:hover,
-  #close-modal-btn:hover,
-  #hint-cancel-btn:hover,
-  #solver-cancel-btn:hover,
-  #solver-first-time-cancel-btn:hover,
-  #copy-cancel-btn:hover,
-  #format-cancel-btn:hover,
-  #share-cancel-btn:hover,
-  #reset-cancel-btn:hover,
-  #completion-cancel-btn:hover,
-  #share-back-btn:hover,
-  #pref-cancel-btn:hover {
-    background-color: #374151;
-  }
-  /* --- Forms & Misc UI --- */
-  select {
-    background-color: #374151;
-    color: #f3f4f6;
-    border-color: #4b5563;
-  }
-  .text-red-600 {
-    color: #f87171 !important;
-  }
-  .shortcut-highlight {
-    color: var(--color-orange-400);
-  }
-  .text-orange-500 {
-    color: var(--color-orange-400) !important;
-  }
-
-  #solver-prev-btn:hover,
-  #solver-next-btn:hover,
-  #solver-view-all-btn:hover,
-  #solver-back-from-all-btn:hover {
-    background-color: #374151 !important; /* gray-700 */
-  }
-
-  #solver-summary-list > div:hover {
-    background-color: #374151 !important; /* gray-700 */
-  }
-}
-
-/*
-================================================================================
-|   6. RESPONSIVE STYLES                                                       |
-================================================================================
-*/
-@media (max-width: 550px) {
-  #install-app-btn:not([hidden]) + #offline-cache-status {
-    display: none;
-  }
-
-  #install-app-btn:not([hidden]) .install-cache-dot:not([hidden]) {
-    display: block;
-  }
-
-  /* Adjust main padding for small screens */
-  body.p-4 {
-    padding-left: 0.25rem;
-    padding-right: 0.25rem;
-  }
-  .bg-white.p-4 {
-    padding-left: 0.4rem;
-    padding-right: 0.4rem;
-  }
-
-  /* Stack puzzle selectors vertically on small screens */
-  #puzzle-selectors {
-    flex-direction: column; /* Stack the selectors vertically */
-    align-items: stretch; /* Make each item take the full width */
-    gap: 0.5rem; /* Reduce the gap between them */
-  }
-
-  #puzzle-selectors > div {
-    /* This makes the label and select box in each row spread apart nicely */
-    justify-content: space-between;
-  }
-
-  /* Hide shortcut key hints on small screens to save space */
-  .shortcut-indicator {
-    display: none;
-  }
-
-  /* Reduce pencil mark font size to fit smaller cells */
-  .pencil-grid {
-    font-size: clamp(11px, 3.5vw, 15px) !important;
-    line-height: 0.9 !important;
-  }
-
-  .pencil-mark {
-    /* Adjust these clamp values if you want them larger/smaller */
-    /* clamp(MIN, PREFERRED, MAX) */
-    font-size: clamp(10px, 3.6vw, 17px) !important;
-  }
-}
-
-@media (max-width: 879px) {
-  #solver-summary-list {
-    max-height: 7.8rem !important;
-  }
-}
-
-@media (min-width: 880px) {
-  .layout-wrapper {
-    flex-direction: row;
-    gap: 2rem;
-    align-items: flex-start;
-  }
-
-  .left-col {
-    max-width: 42rem;
-  }
-
-  .right-col {
-    max-width: 22rem;
-    margin-top: 3.5rem;
-  }
-
-  .numpad-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  #solver-summary-list {
-    max-height: clamp(10rem, calc(80vw - 30rem), 25.6rem) !important;
-  }
-
-  #puzzle-string {
-    min-height: 3rem !important;
-    max-height: clamp(3rem, 70vw - 35rem, 13.5rem) !important;
-    overflow-y: auto !important; /* Enable vertical scroll if max is reached */
-
-    white-space: pre !important;
-    overflow-wrap: normal !important;
-    word-wrap: normal !important;
-    word-break: keep-all !important;
-
-    font-variant-ligatures: none !important;
-    font-feature-settings:
-      "liga" 0,
-      "clig" 0 !important; /* Fallback for older browsers */
-  }
-}
-
-/* --- Preferences Modal Tabs --- */
-.pref-tab {
-  margin-bottom: -1px; /* Sit the underline on the tab row's border */
-  padding: 0.375rem 0.75rem;
-  border-bottom: 2px solid transparent;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--color-gray-500);
-  transition:
-    color 0.15s ease-in-out,
-    border-color 0.15s ease-in-out;
-}
-.pref-tab:hover {
-  color: var(--color-gray-700);
-}
-.pref-tab[aria-selected="true"] {
-  color: var(--color-blue-600);
-  border-bottom-color: var(--color-blue-600);
-}
-html.dark .pref-tab {
-  color: var(--color-gray-400);
-}
-html.dark .pref-tab:hover {
-  color: var(--color-gray-300);
-}
-html.dark .pref-tab[aria-selected="true"] {
-  color: var(--color-blue-400);
-  border-bottom-color: var(--color-blue-400);
-}
-
-/* --- Preferences Modal Drag & Drop --- */
-.sortable-item {
-  transition: background-color 0.15s ease;
-  border-radius: var(--radius-md) !important;
-}
-.sortable-item.dragging {
-  opacity: 0.6;
-  background-color: #f3f4f6; /* Gray-100 */
-  box-shadow: inset 0 0 0 2px var(--color-blue-500);
-}
-html.dark .sortable-item.dragging {
-  background-color: #374151; /* Gray-700 */
-}
-.sortable-level-header {
-  font-size: 0.95rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--color-gray-500);
-  margin-top: 1rem;
-  margin-bottom: 0.25rem;
-  padding-bottom: 0.25rem;
-  border-bottom: 1px solid var(--nc-border-color);
-}
-.drag-handle {
-  cursor: grab;
-  user-select: none;
-}
-.drag-handle:active {
-  cursor: grabbing;
 }

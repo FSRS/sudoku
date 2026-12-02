@@ -448,7 +448,7 @@ function ensureDifficultyEnginePreference() {
     const row = document.createElement("div");
     row.id = "difficulty-engine-preference";
     row.className =
-      "h-8 flex items-center justify-between gap-3 text-sm text-gray-800 dark:text-gray-200";
+      "h-8 flex items-center justify-between gap-3 text-sm text-gray-800 dark:text-gray-50";
 
     const label = document.createElement("label");
     label.htmlFor = "difficulty-engine-select";
@@ -458,7 +458,7 @@ function ensureDifficultyEnginePreference() {
     select = document.createElement("select");
     select.id = "difficulty-engine-select";
     select.className =
-      "rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm";
+      "rounded border bg-nc-header px-2 py-1 text-sm";
     for (const [value, text] of [
       ["skfr", "skfr"],
       ["se", "SE"],
@@ -1011,9 +1011,9 @@ function updateButtonLabels() {
 
   if (titleText) {
     if (useShortTitle) {
-      titleText.innerHTML = ` <a href="sudoku.html" class="hover:underline text-gray-800 dark:text-gray-100">D.S.</a>`;
+      titleText.innerHTML = ` <a href="sudoku.html" class="hover:underline text-gray-800 dark:text-gray-50">D.S.</a>`;
     } else {
-      titleText.innerHTML = ` <a href="sudoku.html" class="hover:underline text-gray-800 dark:text-gray-100">Daily Sudoku</a>`;
+      titleText.innerHTML = ` <a href="sudoku.html" class="hover:underline text-gray-800 dark:text-gray-50">Daily Sudoku</a>`;
     }
   }
 
@@ -1144,7 +1144,7 @@ function addSudokuCoachLink(puzzleString) {
   const tlgBtn = document.createElement("button");
   tlgBtn.id = "tlg-toggle-btn";
   tlgBtn.className =
-    "tlg-toggle w-full inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 transition-colors";
+    "w-full inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 transition-colors disabled:opacity-45! aria-pressed:bg-nc-accent! aria-pressed:border-nc-accent aria-pressed:text-nc-light!";
   tlgBtn.addEventListener("click", () => {
     hideTooltip(tlgBtn);
     if (activeTooltipElement === tlgBtn) activeTooltipElement = null;
@@ -1230,10 +1230,13 @@ function createGrid() {
   svg.id = "drawing-layer";
   svg.setAttribute(
     "class",
-    "absolute inset-0 w-full h-full pointer-events-none z-20 overflow-visible",
+    "absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible",
   );
   gridContainer.appendChild(svg);
 }
+
+const PUZZLE_ACTION_BUTTON_LOOK =
+  "px-3 py-1 ml-2 appearance-none rounded-md font-bold text-nc-light bg-nc-accent border border-transparent shadow-sm transition-all duration-150 ease-[ease-in-out] cursor-pointer hover:bg-nc-accent-hover hover:shadow-md hover:[transform:translateY(-1px)]";
 
 const NUMBER_PAD_BUTTON_LOOK =
   "border rounded-md shadow-sm border-[var(--nc-border-color)] bg-transparent text-[var(--nc-tx-1)] hover:bg-[var(--nc-border-color)] dark:border-[#4b5563] dark:bg-[#374151] dark:text-[#d1d5db] dark:hover:bg-[#4b5563]";
@@ -3388,7 +3391,7 @@ function setupEventListeners() {
       .then(() => {
         messageArea.innerHTML = "";
         messageArea.classList.remove(...MESSAGE_COLOR_CLASSES);
-        messageArea.classList.add("text-green-600");
+        messageArea.classList.add(...MESSAGE_COLORS.green.split(" "));
 
         const successText = document.createTextNode(
           t(
@@ -3402,7 +3405,7 @@ function setupEventListeners() {
 
         const copyAgainButton = document.createElement("button");
         copyAgainButton.textContent = t("ui_copy_again_btn");
-        copyAgainButton.className = "puzzle-action-button rounded-md";
+        copyAgainButton.className = PUZZLE_ACTION_BUTTON_LOOK;
         copyAgainButton.onclick = () => {
           compShareModal.classList.remove("hidden");
           compShareModal.classList.add("flex");
@@ -4878,13 +4881,13 @@ function checkCompletion() {
     if (!isCustomPuzzle) {
       messageArea.innerHTML = "";
       messageArea.className =
-        "text-center text-sm font-semibold flex items-center justify-center gap-2";
+        "text-center text-sm font-semibold flex items-center justify-center gap-2 min-h-12 max-h-24 overflow-y-auto";
       const congratsText = document.createTextNode(
         t("ui_solved_share_prompt", hadUsedHint ? "" : " ★"),
       );
       const shareButton = document.createElement("button");
       shareButton.textContent = t("ui_share_btn");
-      shareButton.className = "puzzle-action-button rounded-md";
+      shareButton.className = PUZZLE_ACTION_BUTTON_LOOK;
       shareButton.onclick = () => {
         const compShareModal = document.getElementById(
           "completion-share-modal",
@@ -4943,9 +4946,9 @@ function showCandidatePopup(row, col) {
     const btn = document.createElement("button");
     btn.textContent = i;
     btn.className =
-      "p-3 border dark:border-gray-500 text-gray-800 dark:text-gray-200 bg-gray-50 dark:bg-slate-700 rounded-md";
+      "p-3 border dark:border-gray-500 text-gray-800 dark:text-gray-50 dark:disabled:text-gray-50! bg-gray-50 dark:bg-slate-700 rounded-md";
     if (cellState.pencils.has(i)) {
-      btn.classList.add("hover:bg-gray-200", "dark:hover:bg-slate-600");
+      btn.classList.add("hover:bg-nc-border!");
       const existingColor = isCandidateColoring
         ? cellState.pencilColors.get(i)
         : markerSet?.get(i);
@@ -4992,7 +4995,6 @@ function showCandidatePopup(row, col) {
       };
     } else {
       btn.disabled = true;
-      btn.classList.add("opacity-25");
     }
     candidateGrid.appendChild(btn);
   });
@@ -6592,33 +6594,21 @@ function renderVatHintGroups(list, groupedHints, isDark, getBoardSource) {
     // --- LEVEL 1: Parent Group (Technique + Action) ---
     const parentRow = document.createElement("div");
     parentRow.className =
-      "hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors";
-    parentRow.style.display = "flex";
-    parentRow.style.flexDirection = "column";
-    parentRow.style.gap = "0.125rem";
-    parentRow.style.padding = "0.375rem";
-    parentRow.style.borderBottom = isDark
-      ? "1px solid #374151"
-      : "1px solid #e5e7eb";
-    parentRow.style.cursor = "pointer";
+      "flex flex-col gap-0.5 p-1.5 border-b border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors";
 
     // Header container (always visible)
     const headerDiv = document.createElement("div");
-    headerDiv.style.display = "flex";
-    headerDiv.style.justifyContent = "space-between";
-    headerDiv.style.alignItems = "center";
+    headerDiv.className = "flex justify-between items-center";
 
     // Tech & Action text
     const techInfoDiv = document.createElement("div");
     const techNameEl = document.createElement("div");
+    techNameEl.className = "font-bold text-[0.75rem]";
     techNameEl.style.color = getThemeColor(group.tech.level);
-    techNameEl.style.fontWeight = "bold";
-    techNameEl.style.fontSize = "0.75rem";
     techNameEl.textContent = group.displayName;
 
     const actionEl = document.createElement("div");
-    actionEl.style.fontSize = "0.6875rem";
-    actionEl.style.opacity = "0.9";
+    actionEl.className = "text-[0.6875rem] opacity-90";
     actionEl.textContent = group.actionStr;
 
     techInfoDiv.appendChild(techNameEl);
@@ -6626,8 +6616,7 @@ function renderVatHintGroups(list, groupedHints, isDark, getBoardSource) {
 
     // Accordion Toggle Icon
     const toggleIcon = document.createElement("div");
-    toggleIcon.style.fontSize = "0.625rem";
-    toggleIcon.style.opacity = "0.6";
+    toggleIcon.className = "text-[0.625rem] opacity-60";
     toggleIcon.textContent = `▼ (${group.items.length})`;
 
     headerDiv.appendChild(techInfoDiv);
@@ -6636,27 +6625,17 @@ function renderVatHintGroups(list, groupedHints, isDark, getBoardSource) {
 
     // --- LEVEL 2: Sub-list Container (Specific Chains/Paths) ---
     const subListContainer = document.createElement("div");
-    subListContainer.style.display = "none"; // Collapsed by default
-    subListContainer.style.flexDirection = "column";
-    subListContainer.style.gap = "0.25rem";
-    subListContainer.style.marginTop = "0.25rem";
-    subListContainer.style.paddingLeft = "0.5rem";
-    subListContainer.style.borderLeft = `2px solid ${getThemeColor(group.tech.level)}`;
+    subListContainer.className = "hidden flex-col gap-1 mt-1 pl-2 border-l-2";
+    subListContainer.style.borderLeftColor = getThemeColor(group.tech.level);
 
     group.items.forEach((subItem, index) => {
       const childRow = document.createElement("div");
       childRow.className =
-        "hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors";
-      childRow.style.fontSize = "0.625rem";
-      childRow.style.opacity = "0.85";
-      childRow.style.padding = "0.25rem";
-      childRow.style.borderRadius = "3px";
-      childRow.style.cursor = "pointer";
+        "text-[0.625rem] opacity-85 p-1 rounded-[3px] cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors";
 
       // Hide items beyond the first 3
       if (index >= 3) {
-        childRow.style.display = "none";
-        childRow.classList.add("vat-extra-item");
+        childRow.classList.add("hidden", "vat-extra-item");
       }
 
       // Show the specific chain detail, fallback to variation number
@@ -6696,11 +6675,7 @@ function renderVatHintGroups(list, groupedHints, isDark, getBoardSource) {
     if (group.items.length > 3) {
       const showMoreBtn = document.createElement("div");
       showMoreBtn.className =
-        "hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors text-blue-600 dark:text-blue-400 font-semibold text-center";
-      showMoreBtn.style.fontSize = "0.625rem";
-      showMoreBtn.style.padding = "0.25rem";
-      showMoreBtn.style.borderRadius = "3px";
-      showMoreBtn.style.cursor = "pointer";
+        "text-[0.625rem] p-1 rounded-[3px] cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors text-blue-600 dark:text-blue-400 font-semibold text-center";
       showMoreBtn.textContent = t(
         "ui_show_more_results",
         group.items.length - 3,
@@ -6710,7 +6685,7 @@ function renderVatHintGroups(list, groupedHints, isDark, getBoardSource) {
         e.stopPropagation();
         const extraItems = subListContainer.querySelectorAll(".vat-extra-item");
         extraItems.forEach((item) => {
-          item.style.display = "block";
+          item.classList.remove("hidden");
         });
         showMoreBtn.remove(); // Remove the button after expanding
       });
@@ -6722,8 +6697,9 @@ function renderVatHintGroups(list, groupedHints, isDark, getBoardSource) {
 
     // Toggle logic for the Parent row
     parentRow.addEventListener("click", () => {
-      const isHidden = subListContainer.style.display === "none";
-      subListContainer.style.display = isHidden ? "flex" : "none";
+      const isHidden = subListContainer.classList.contains("hidden");
+      subListContainer.classList.toggle("hidden", !isHidden);
+      subListContainer.classList.toggle("flex", isHidden);
       toggleIcon.textContent = isHidden
         ? `▲ (${group.items.length})`
         : `▼ (${group.items.length})`;
@@ -6771,7 +6747,8 @@ async function buildViewAllTechniquesList(step) {
 
   if (allHints.length === 0) {
     const msg = document.createElement("div");
-    msg.className = "p-2 text-sm text-gray-500 italic text-center";
+    msg.className =
+      "p-2 text-sm text-gray-500 dark:text-gray-300 italic text-center dark:hover:bg-gray-700";
     msg.textContent = t("ui_no_technique_for_state");
     list.appendChild(msg);
     return;
@@ -6878,7 +6855,8 @@ async function searchAndAppendVatLevel(
   if (newHints.length === 0 && list.children.length === 0) {
     const msg = document.createElement("div");
     msg.id = "vat-no-tech-msg";
-    msg.className = "p-2 text-sm text-gray-500 italic text-center";
+    msg.className =
+      "p-2 text-sm text-gray-500 dark:text-gray-300 italic text-center dark:hover:bg-gray-700";
     msg.textContent = t("ui_no_technique_found");
     list.appendChild(msg);
   } else if (newHints.length > 0) {
@@ -7173,7 +7151,7 @@ function buildSolverSummary() {
     const row = document.createElement("div");
     row.dataset.techId = techId; // Stable tag for highlighting
     row.className =
-      "flex items-center gap-2 py-0.5 px-1 rounded transition-[background-color,filter] duration-200 duration-200 font-bold cursor-pointer";
+      "flex items-center gap-2 py-0.5 px-1 rounded transition-[background-color,filter] duration-200 font-bold cursor-pointer text-[0.6875rem] tracking-[0.025em] whitespace-pre dark:hover:bg-gray-700!";
 
     row.addEventListener("click", () => {
       // 1. Find all indices where this technique was used
@@ -7208,23 +7186,15 @@ function buildSolverSummary() {
     });
 
     row.style.color = color;
-    row.style.fontSize = "0.6875rem";
-    row.style.letterSpacing = "0.025em";
-    row.style.whiteSpace = "pre";
 
     // 1. Fixed Width Count Multiplier
     const countEl = document.createElement("div");
-    countEl.classList.add("score-string");
-    countEl.style.width = "2rem";
-    countEl.style.textAlign = "right";
-    countEl.style.flexShrink = "0";
-    countEl.style.opacity = "0.9";
+    countEl.className = "font-fira w-8 text-right shrink-0 opacity-90";
     countEl.textContent = `${String(data.count).padStart(2, " ")}`;
 
     // 2. Separator Dot
     const dotEl = document.createElement("div");
-    dotEl.style.opacity = "0.75";
-    dotEl.style.flexShrink = "0";
+    dotEl.className = "opacity-75 shrink-0";
     dotEl.textContent = "·";
 
     const useShortTech = window.innerWidth >= 880;
@@ -7236,20 +7206,15 @@ function buildSolverSummary() {
 
     // 3. Technique Name (Fluid Width)
     const nameEl = document.createElement("div");
-    nameEl.style.flexGrow = "1";
-    nameEl.style.overflow = "hidden";
-    nameEl.style.textOverflow = "ellipsis";
+    nameEl.className = "grow overflow-hidden text-ellipsis";
     nameEl.textContent = useShortTech ? shortTech : tech;
 
     // 4. Fixed Width Score String
     const scoreEl = document.createElement("div");
-    scoreEl.classList.add("score-string");
-    scoreEl.style.textAlign = "right";
-    scoreEl.style.flexShrink = "0";
-    scoreEl.style.opacity = "0.9";
+    scoreEl.className = "font-fira text-right shrink-0 opacity-90";
     const baseStr = String(data.baseScore).padStart(3, " ");
     const totalStr = String(totalScore).padStart(4, " "); // 4 digits for big numbers
-    scoreEl.innerHTML = `<span style="opacity:0.5">${baseStr} = </span>${totalStr}`;
+    scoreEl.innerHTML = `<span class="opacity-50">${baseStr} = </span>${totalStr}`;
 
     row.appendChild(countEl);
     row.appendChild(dotEl);
@@ -7264,46 +7229,28 @@ function buildSolverSummary() {
     const row = document.createElement("div");
     row.dataset.techId = "bruteforce";
     row.className =
-      "flex items-center gap-2 py-0.5 px-1 rounded transition-[background-color,filter] duration-200 font-bold cursor-pointer";
+      "flex items-center gap-2 py-0.5 px-1 rounded transition-[background-color,filter] duration-200 font-bold cursor-pointer text-[#ef4444] text-[0.6875rem] tracking-[0.025em] whitespace-pre dark:hover:bg-gray-700!";
 
     // Clicking it jumps to the very last step
     row.addEventListener("click", () => {
       renderSolverStep(solverSteps.length - 1);
     });
 
-    row.style.color = "#ef4444"; // Dangerous red color
-    row.style.fontSize = "0.6875rem";
-    row.style.letterSpacing = "0.025em";
-    row.style.whiteSpace = "pre";
-
     const countEl = document.createElement("div");
-    countEl.style.width = "2rem";
-    countEl.style.textAlign = "right";
-    countEl.style.flexShrink = "0";
-    countEl.style.opacity = "0.9";
+    countEl.className = "w-8 text-right shrink-0 opacity-90";
     countEl.textContent = ` 1`;
 
     const dotEl = document.createElement("div");
-    dotEl.style.opacity = "0.75";
-    dotEl.style.flexShrink = "0";
+    dotEl.className = "opacity-75 shrink-0";
     dotEl.textContent = "·";
 
     const nameEl = document.createElement("div");
-    nameEl.style.flexGrow = "1";
-    nameEl.style.overflow = "hidden";
-    nameEl.style.textOverflow = "ellipsis";
+    nameEl.className = "grow overflow-hidden text-ellipsis";
     nameEl.textContent = t("ui_brute_force_name");
 
     const scoreEl = document.createElement("div");
-    scoreEl.classList.add(
-      "score-string",
-      "grid",
-      "grid-cols-[3ch_3ch_4ch]",
-      "items-center",
-    );
-    scoreEl.style.textAlign = "right";
-    scoreEl.style.flexShrink = "0";
-    scoreEl.style.opacity = "0.9";
+    scoreEl.className =
+      "font-fira grid grid-cols-[3ch_3ch_4ch] items-center text-right shrink-0 opacity-90";
     // Visually match the alignment of the standard score elements
     scoreEl.innerHTML = `<span class="flex justify-center opacity-50"><img class="block h-3 w-auto" src="sudoku/bruteforce.svg"></span><span class="text-center opacity-50">=</span><span class="flex justify-end"><img class="block h-3 w-auto" src="sudoku/bruteforce.svg"></span>`;
 
@@ -7387,27 +7334,23 @@ function setupTimelineDragging() {
   });
 }
 
-const MESSAGE_COLOR_CLASSES = [
-  "text-red-600",
-  "text-green-600",
-  "text-blue-500",
-  "text-gray-600",
-  "text-orange-500",
-];
+const MESSAGE_COLORS = {
+  red: "text-red-600 dark:text-[#f87171]",
+  green: "text-green-600 dark:text-green-400",
+  blue: "text-blue-500 dark:text-blue-300",
+  gray: "text-gray-600 dark:text-gray-200",
+  orange: "text-orange-500 dark:text-orange-400",
+};
+const MESSAGE_COLOR_CLASSES = Object.values(MESSAGE_COLORS).join(" ").split(" ");
 
 function showMessage(text, color) {
   messageArea.innerHTML = "";
   messageArea.innerHTML = `<span>${text}</span>`;
   messageArea.classList.replace("text-sm", "text-xs");
   messageArea.classList.remove(...MESSAGE_COLOR_CLASSES);
-  const colors = {
-    red: "text-red-600",
-    green: "text-green-600",
-    blue: "text-blue-500",
-    gray: "text-gray-600",
-    orange: "text-orange-500",
-  };
-  messageArea.classList.add(colors[color] || "text-gray-600");
+  messageArea.classList.add(
+    ...(MESSAGE_COLORS[color] || MESSAGE_COLORS.gray).split(" "),
+  );
 }
 
 // A storage layer that refuses to record leaves the board intact but the
@@ -7429,7 +7372,6 @@ function notifyStorageWriteFailed() {
 const SOLVER_PROGRESS_DELAY_MS = 40; // stay silent for fast evaluations
 const SOLVER_PROGRESS_INTERVAL_MS = 120; // repaint cadence while solving
 const SOLVER_PROGRESS_FRAME_TIMEOUT_MS = 50; // fallback when no frame comes
-const SOLVER_PROGRESS_COLOR_CLASS = "text-blue-500";
 
 // Waiting on an animation frame is what actually gets the readout painted;
 // a plain setTimeout only queues the next task, which the solver fills again
@@ -7460,10 +7402,10 @@ function renderSolverProgress(remaining, total) {
     solverProgressPrevHtml = messageArea.innerHTML;
     solverProgressPrevClass = messageArea.className;
     messageArea.classList.remove(...MESSAGE_COLOR_CLASSES);
-    messageArea.classList.add(SOLVER_PROGRESS_COLOR_CLASS);
+    messageArea.classList.add(...MESSAGE_COLORS.blue.split(" "));
   }
   messageArea.innerHTML =
-    `<span class="solver-progress">` +
+    `<span class="solver-progress tabular-nums">` +
     t("solver_progress_remaining", remaining, total) +
     `</span>`;
 }
@@ -9057,14 +8999,22 @@ function updateListLabels() {
           "dark:text-orange-400",
           "font-bold",
         );
-        levelSpan.classList.remove("text-gray-500", "font-normal");
+        levelSpan.classList.remove(
+          "text-gray-500",
+          "dark:text-gray-300",
+          "font-normal",
+        );
       } else {
         levelSpan.classList.remove(
           "text-orange-600",
           "dark:text-orange-400",
           "font-bold",
         );
-        levelSpan.classList.add("text-gray-500", "font-normal");
+        levelSpan.classList.add(
+          "text-gray-500",
+          "dark:text-gray-300",
+          "font-normal",
+        );
       }
     }
   });
@@ -9250,7 +9200,7 @@ function openPreferencesModal() {
   for (let i = 0; i <= 12; i++) {
     const header = document.createElement("div");
     header.className =
-      "sortable-level-header mt-3 mb-1 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-300 dark:border-gray-600 pb-0.5";
+      "sortable-level-header mt-4 mb-1 text-[0.95rem] font-bold uppercase text-gray-500 dark:text-gray-300 border-b border-nc-border dark:border-gray-600 pb-1";
     header.dataset.level = i;
     header.textContent = `Level ${i}`;
     listContainer.appendChild(header);
@@ -9264,7 +9214,7 @@ function openPreferencesModal() {
     const isMandatory = getMandatoryTechniques().includes(tech.name);
     const isUniqueness = getUniquenessTechniques().includes(tech.name);
 
-    item.className = `sortable-item bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-gray-700 rounded py-1 px-2 flex justify-between items-center shadow-sm mt-1 ${isMandatory ? "locked-item" : ""}`;
+    item.className = `sortable-item bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-50 border border-gray-200 dark:border-gray-700 rounded-md py-1 px-2 flex justify-between items-center shadow-sm mt-1 transition-[background-color] duration-150 ease-[ease] ${isMandatory ? "locked-item" : ""}`;
     item.draggable = !isMandatory;
     item.dataset.techId = tech.id;
     item.dataset.name = tech.name;
@@ -9273,8 +9223,8 @@ function openPreferencesModal() {
 
     item.innerHTML = `
       <div class="flex items-center gap-2 w-full min-w-0 pointer-events-none">
-        <span class="drag-handle shrink-0 text-gray-400 ${isMandatory ? "opacity-25 cursor-default" : "hover:text-gray-600 dark:hover:text-gray-300 cursor-grab"} px-1 text-sm pointer-events-auto">≡</span>
-        <input type="checkbox" class="tech-checkbox pointer-events-auto shrink-0 w-3.5 h-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 ${isUniqueness ? "uniqueness-cb" : ""}"
+        <span class="shrink-0 text-gray-400 cursor-grab active:cursor-grabbing select-none ${isMandatory ? "opacity-25" : "hover:text-gray-600 dark:hover:text-gray-300"} px-1 text-sm pointer-events-auto">≡</span>
+        <input type="checkbox" class="tech-checkbox pointer-events-auto shrink-0 w-3.5 h-3.5 rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500 ${isUniqueness ? "uniqueness-cb" : ""}"
           ${tech.enabled || isMandatory ? "checked" : ""}
           ${isMandatory ? "disabled" : ""}
         >
@@ -9283,12 +9233,11 @@ function openPreferencesModal() {
             ${tech.name}
           </span>
           <div class="flex items-center gap-1 shrink-0 pointer-events-auto">
-            <span class="tech-level-text text-[0.6875rem] text-gray-500 font-normal whitespace-nowrap">
+            <span class="tech-level-text text-[0.6875rem] text-gray-500 dark:text-gray-300 font-normal whitespace-nowrap">
               (Lv.${tech.origLevel})
             </span>
             <input type="text" inputmode="numeric" maxlength="4"
-              class="tech-score-input text-[0.6875rem] text-right rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-1 py-0 leading-tight pointer-events-auto"
-              style="width: 3rem;"
+              class="tech-score-input w-12 text-[0.6875rem] text-right rounded-md border border-nc-border dark:border-gray-600 bg-nc-header text-nc-tx dark:text-gray-100 px-1 py-0 leading-tight pointer-events-auto"
               data-default-score="${tech.origScore}"
               value="${tech.currentScore}"
               title="${t("ui_default_score_tooltip", tech.origScore)}"

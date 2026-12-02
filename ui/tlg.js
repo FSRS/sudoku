@@ -11,89 +11,115 @@ const TLG = (() => {
   const NODE_LABELS_3D_KEY = "sudokuTlg3dNodeLabels";
   const MENU_MODE_KEY = "sudokuTlgMenuMode";
 
+  const BTN_LOOK =
+    "border border-tlg-panel-border rounded-md font-semibold leading-[1.2] enabled:hover:bg-nc-border disabled:opacity-45! aria-pressed:bg-nc-accent! aria-pressed:border-nc-accent aria-pressed:text-nc-light!";
+  const BTN = `min-h-8 px-[0.55rem] py-[0.2rem] ${BTN_LOOK}`;
+  const STEP = `min-h-6 px-[0.4rem] py-0 ${BTN_LOOK}`;
+  const SELECT =
+    "min-h-8 px-[0.55rem] py-[0.2rem] border border-tlg-panel-border rounded-md bg-transparent text-inherit font-semibold leading-[1.2] dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100";
+  const SECTION =
+    "flex flex-wrap items-center gap-[0.35rem] pt-[0.35rem] border-t border-tlg-panel-border";
+  const CHECK = "inline-flex items-center gap-[0.3rem]";
+  const STEPPER = "flex items-center gap-1";
+  const SUMMARY = "font-bold font-mono";
+  const LIST =
+    "flex flex-wrap gap-x-[0.6rem] gap-y-[0.2rem] font-mono [font-variant-ligatures:none]";
+  const MENU =
+    "fixed z-[60] flex flex-col gap-[0.3rem] p-2 border border-tlg-panel-border rounded-md bg-tlg-panel-bg text-nc-tx shadow-[0_4px_12px_rgba(0,0,0,0.25)] text-[0.85rem]";
+  const MENU_ROW = "tlg-menu-row flex items-center gap-[0.3rem]";
+  const MENU_BTN =
+    "min-h-[2.2rem] min-w-[2.6rem] px-2 py-[0.2rem] border border-tlg-panel-border rounded-md aria-pressed:bg-nc-accent aria-pressed:border-nc-accent aria-pressed:text-nc-light";
+  const SET_EDGE = {
+    row: "border-l-tlg-row",
+    col: "border-l-tlg-col",
+    box: "border-l-tlg-box",
+    cell: "border-l-tlg-cell",
+  };
+  const SET_BUTTON = "min-h-[1.8rem] px-[0.4rem] py-[0.1rem]";
+
   const PANEL_HTML = [
     '<div id="tlg-grid-2d" class="grid grid-cols-3 gap-1">',
-    '<button type="button" id="tlg-role-set" class="tlg-btn tlg-role" style="grid-column: span 2" aria-pressed="true" data-i18n="tlg_role_set">Truth / Link</button>',
-    '<button type="button" id="tlg-role-truth" class="tlg-btn tlg-role" aria-pressed="true" data-i18n="tlg_role_truth">Truth</button>',
-    '<button type="button" id="tlg-role-link" class="tlg-btn tlg-role" aria-pressed="false" data-i18n="tlg_role_link">Link</button>',
-    '<select id="tlg-kind" class="tlg-select text-center" style="text-align-last: center">',
-    '<option value="auto" style="text-align: left; text-align-last: left" data-i18n="tlg_kind_auto">Auto</option>',
-    '<option value="row" style="text-align: left; text-align-last: left" data-i18n="tlg_kind_row">Row</option>',
-    '<option value="col" style="text-align: left; text-align-last: left" data-i18n="tlg_kind_col">Column</option>',
-    '<option value="box" style="text-align: left; text-align-last: left" data-i18n="tlg_kind_box">Box</option>',
-    '<option value="cell" style="text-align: left; text-align-last: left" data-i18n="tlg_kind_cell">Cell</option>',
+    `<button type="button" id="tlg-role-set" class="${BTN} col-span-2" aria-pressed="true" data-i18n="tlg_role_set">Truth / Link</button>`,
+    `<button type="button" id="tlg-role-truth" class="${BTN}" aria-pressed="true" data-i18n="tlg_role_truth">Truth</button>`,
+    `<button type="button" id="tlg-role-link" class="${BTN}" aria-pressed="false" data-i18n="tlg_role_link">Link</button>`,
+    `<select id="tlg-kind" class="${SELECT} text-center [text-align-last:center]">`,
+    '<option value="auto" class="text-left [text-align-last:left]" data-i18n="tlg_kind_auto">Auto</option>',
+    '<option value="row" class="text-left [text-align-last:left]" data-i18n="tlg_kind_row">Row</option>',
+    '<option value="col" class="text-left [text-align-last:left]" data-i18n="tlg_kind_col">Column</option>',
+    '<option value="box" class="text-left [text-align-last:left]" data-i18n="tlg_kind_box">Box</option>',
+    '<option value="cell" class="text-left [text-align-last:left]" data-i18n="tlg_kind_cell">Cell</option>',
     "</select>",
-    '<button type="button" id="tlg-role-aur" class="tlg-btn tlg-role" aria-pressed="false" data-i18n="tlg_role_aur">AUR</button>',
-    '<button type="button" id="tlg-role-vset" class="tlg-btn tlg-role" aria-pressed="false" data-i18n="tlg_role_vset">Virtual Set</button>',
-    '<button type="button" id="tlg-3d-toggle" class="tlg-btn" aria-pressed="false" data-i18n="tlg_3d_toggle">3D</button>',
-    '<button type="button" id="tlg-undo" class="tlg-btn" data-i18n="btn_undo">Undo</button>',
-    '<button type="button" id="tlg-redo" class="tlg-btn" data-i18n="btn_redo">Redo</button>',
-    '<button type="button" id="tlg-cancel" class="tlg-btn" data-i18n="tlg_cancel">Cancel</button>',
-    '<button type="button" id="tlg-reevaluate" class="tlg-btn" data-i18n="tlg_reevaluate">Re-evaluate</button>',
-    '<button type="button" id="tlg-remove-unused" class="tlg-btn text-xs" data-i18n="tlg_remove_unused">Remove unused links</button>',
-    '<button type="button" id="tlg-clear-all" class="tlg-btn tlg-danger" data-i18n="tlg_clear_all">Clear all</button>',
-    '<button type="button" id="tlg-menu-toggle" class="tlg-btn" style="grid-column: 1 / -1" aria-pressed="false" data-i18n="tlg_menu_toggle">Set menu</button>',
+    `<button type="button" id="tlg-role-aur" class="${BTN}" aria-pressed="false" data-i18n="tlg_role_aur">AUR</button>`,
+    `<button type="button" id="tlg-role-vset" class="${BTN}" aria-pressed="false" data-i18n="tlg_role_vset">Virtual Set</button>`,
+    `<button type="button" id="tlg-3d-toggle" class="${BTN}" aria-pressed="false" data-i18n="tlg_3d_toggle">3D</button>`,
+    `<button type="button" id="tlg-undo" class="${BTN}" data-i18n="btn_undo">Undo</button>`,
+    `<button type="button" id="tlg-redo" class="${BTN}" data-i18n="btn_redo">Redo</button>`,
+    `<button type="button" id="tlg-cancel" class="${BTN}" data-i18n="tlg_cancel">Cancel</button>`,
+    `<button type="button" id="tlg-reevaluate" class="${BTN}" data-i18n="tlg_reevaluate">Re-evaluate</button>`,
+    `<button type="button" id="tlg-remove-unused" class="${BTN} text-xs" data-i18n="tlg_remove_unused">Remove unused links</button>`,
+    `<button type="button" id="tlg-clear-all" class="${BTN} enabled:text-[#b91c1c]" data-i18n="tlg_clear_all">Clear all</button>`,
+    `<button type="button" id="tlg-menu-toggle" class="${BTN} col-span-full" aria-pressed="false" data-i18n="tlg_menu_toggle">Set menu</button>`,
     "</div>",
     '<div id="tlg-grid-3d" class="grid grid-cols-3 gap-1 hidden">',
-    '<button type="button" id="tlg-3d-off" class="tlg-btn" data-i18n="tlg_3d_off">Exit 3D</button>',
-    '<button type="button" id="tlg-3d-up" class="tlg-btn" aria-label="tilt up">\u25b2</button>',
-    '<button type="button" id="tlg-3d-copy" class="tlg-btn text-xs" data-i18n="tlg_3d_copy">Copy 3D image</button>',
-    '<button type="button" id="tlg-3d-left" class="tlg-btn" aria-label="rotate left">\u25c0</button>',
-    '<button type="button" id="tlg-3d-reset" class="tlg-btn" data-i18n="tlg_3d_reset">Reset angle</button>',
-    '<button type="button" id="tlg-3d-right" class="tlg-btn" aria-label="rotate right">\u25b6</button>',
-    '<button type="button" id="tlg-3d-undo" class="tlg-btn" data-i18n="btn_undo">Undo</button>',
-    '<button type="button" id="tlg-3d-down" class="tlg-btn" aria-label="tilt down">\u25bc</button>',
-    '<button type="button" id="tlg-3d-redo" class="tlg-btn" data-i18n="btn_redo">Redo</button>',
-    '<label class="tlg-check" style="grid-column: 1 / -1; display: flex"><span data-i18n="tlg_3d_board_transparency">Board transparency</span><input type="range" id="tlg-3d-visibility" min="0" max="100" style="flex: 1 1 auto; min-width: 0; height: 1.5rem" /></label>',
-    '<label class="tlg-check text-xs"><input type="checkbox" id="tlg-3d-board-bottom" /><span data-i18n="tlg_3d_board_bottom">Board at bottom</span></label>',
-    '<label class="tlg-check text-xs"><input type="checkbox" id="tlg-3d-node-labels" /><span data-i18n="tlg_3d_node_labels">Digit labels</span></label>',
+    `<button type="button" id="tlg-3d-off" class="${BTN}" data-i18n="tlg_3d_off">Exit 3D</button>`,
+    `<button type="button" id="tlg-3d-up" class="${BTN}" aria-label="tilt up">\u25b2</button>`,
+    `<button type="button" id="tlg-3d-copy" class="${BTN} text-xs" data-i18n="tlg_3d_copy">Copy 3D image</button>`,
+    `<button type="button" id="tlg-3d-left" class="${BTN}" aria-label="rotate left">\u25c0</button>`,
+    `<button type="button" id="tlg-3d-reset" class="${BTN}" data-i18n="tlg_3d_reset">Reset angle</button>`,
+    `<button type="button" id="tlg-3d-right" class="${BTN}" aria-label="rotate right">\u25b6</button>`,
+    `<button type="button" id="tlg-3d-undo" class="${BTN}" data-i18n="btn_undo">Undo</button>`,
+    `<button type="button" id="tlg-3d-down" class="${BTN}" aria-label="tilt down">\u25bc</button>`,
+    `<button type="button" id="tlg-3d-redo" class="${BTN}" data-i18n="btn_redo">Redo</button>`,
+    '<label class="flex col-span-full items-center gap-[0.3rem]"><span data-i18n="tlg_3d_board_transparency">Board transparency</span><input type="range" id="tlg-3d-visibility" min="0" max="100" class="flex-auto min-w-0 h-6" /></label>',
+    `<label class="${CHECK} text-xs"><input type="checkbox" id="tlg-3d-board-bottom" /><span data-i18n="tlg_3d_board_bottom">Board at bottom</span></label>`,
+    `<label class="${CHECK} text-xs"><input type="checkbox" id="tlg-3d-node-labels" /><span data-i18n="tlg_3d_node_labels">Digit labels</span></label>`,
     "</div>",
-    '<div id="tlg-summary" class="tlg-summary border rounded-md px-2 py-1" style="border-color: var(--tlg-panel-border)"></div>',
-    '<div id="tlg-name" class="tlg-summary border rounded-md px-2 py-1 hidden" style="border-color: var(--tlg-panel-border); min-height: calc(1lh + 0.5rem + 2px)"></div>',
-    '<div id="tlg-perm-stepper" class="tlg-stepper hidden">',
-    '<button type="button" id="tlg-perm-prev" class="tlg-btn tlg-step" aria-label="previous permutation">\u25c0</button>',
-    '<span id="tlg-perm-label" class="tlg-summary"></span>',
-    '<button type="button" id="tlg-perm-next" class="tlg-btn tlg-step" aria-label="next permutation">\u25b6</button>',
+    `<div id="tlg-summary" class="${SUMMARY} border border-tlg-panel-border rounded-md px-2 py-1"></div>`,
+    `<div id="tlg-name" class="${SUMMARY} border border-tlg-panel-border rounded-md px-2 py-1 hidden min-h-[calc(1lh+0.5rem+2px)]"></div>`,
+    `<div id="tlg-perm-stepper" class="${STEPPER} hidden">`,
+    `<button type="button" id="tlg-perm-prev" class="${STEP}" aria-label="previous permutation">\u25c0</button>`,
+    `<span id="tlg-perm-label" class="${SUMMARY}"></span>`,
+    `<button type="button" id="tlg-perm-next" class="${STEP}" aria-label="next permutation">\u25b6</button>`,
     "</div>",
-    '<div id="tlg-status" class="tlg-status" style="min-height: 1lh"></div>',
-    '<div class="tlg-results">',
-    '<div><div class="tlg-heading" data-i18n="tlg_kills_title">Eliminations</div><ul id="tlg-kills" class="tlg-list"></ul></div>',
-    '<div><div class="tlg-heading" data-i18n="tlg_lives_title">Placements</div><ul id="tlg-lives" class="tlg-list"></ul></div>',
+    '<div id="tlg-status" class="min-h-[1lh]"></div>',
+    '<div class="grid grid-cols-[1fr_1fr] gap-[0.35rem]">',
+    `<div><div class="font-bold" data-i18n="tlg_kills_title">Eliminations</div><ul id="tlg-kills" class="${LIST} max-h-[5.5rem] overflow-y-auto"></ul></div>`,
+    `<div><div class="font-bold" data-i18n="tlg_lives_title">Placements</div><ul id="tlg-lives" class="${LIST} max-h-[5.5rem] overflow-y-auto"></ul></div>`,
     "</div>",
-    '<button type="button" id="tlg-apply" class="tlg-btn tlg-primary" data-i18n="tlg_apply">Apply result</button>',
-    '<div class="tlg-section hidden" id="tlg-aur-section">',
-    '<span class="tlg-heading" data-i18n="tlg_aur_title">AUR</span>',
+    `<button type="button" id="tlg-apply" class="${BTN} enabled:bg-[#16a34a] enabled:border-[#16a34a] enabled:text-white" data-i18n="tlg_apply">Apply result</button>`,
+    `<div class="${SECTION} hidden" id="tlg-aur-section">`,
+    '<span class="font-bold" data-i18n="tlg_aur_title">AUR</span>',
     '<span id="tlg-aur-info"></span>',
-    '<div id="tlg-aur-stepper" class="tlg-stepper">',
-    '<button type="button" id="tlg-aur-prev" class="tlg-btn tlg-step" aria-label="previous group">\u25c0</button>',
-    '<span id="tlg-aur-label" class="tlg-summary"></span>',
-    '<button type="button" id="tlg-aur-next" class="tlg-btn tlg-step" aria-label="next group">\u25b6</button>',
-    '<button type="button" id="tlg-aur-add" class="tlg-btn tlg-step" aria-label="new group">+</button>',
+    `<div id="tlg-aur-stepper" class="${STEPPER}">`,
+    `<button type="button" id="tlg-aur-prev" class="${STEP}" aria-label="previous group">\u25c0</button>`,
+    `<span id="tlg-aur-label" class="${SUMMARY}"></span>`,
+    `<button type="button" id="tlg-aur-next" class="${STEP}" aria-label="next group">\u25b6</button>`,
+    `<button type="button" id="tlg-aur-add" class="${STEP}" aria-label="new group">+</button>`,
     "</div>",
-    '<label class="tlg-check"><input type="checkbox" id="tlg-aur-apply" /><span data-i18n="tlg_aur_apply">Apply AURs</span></label>',
-    '<button type="button" id="tlg-aur-clear" class="tlg-btn" data-i18n="tlg_aur_clear">Clear corners</button>',
-    '<span id="tlg-aur-reason" class="tlg-reason"></span>',
+    `<label class="${CHECK}"><input type="checkbox" id="tlg-aur-apply" /><span data-i18n="tlg_aur_apply">Apply AURs</span></label>`,
+    `<button type="button" id="tlg-aur-clear" class="${BTN}" data-i18n="tlg_aur_clear">Clear corners</button>`,
+    '<span id="tlg-aur-reason" class="text-[#d97706]"></span>',
     "</div>",
-    '<div class="tlg-section hidden" id="tlg-vset-section">',
-    '<span class="tlg-heading" data-i18n="tlg_vset_title">Virtual Set</span>',
+    `<div class="${SECTION} hidden" id="tlg-vset-section">`,
+    '<span class="font-bold" data-i18n="tlg_vset_title">Virtual Set</span>',
     '<span id="tlg-vset-info"></span>',
-    '<label class="tlg-check"><input type="checkbox" id="tlg-vset-apply" /><span data-i18n="tlg_vset_apply">Apply to logic</span></label>',
-    '<label class="tlg-check"><span data-i18n="tlg_vset_count_label">No. of Truths</span>',
-    '<select id="tlg-vset-count" class="tlg-select"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>',
+    `<label class="${CHECK}"><input type="checkbox" id="tlg-vset-apply" /><span data-i18n="tlg_vset_apply">Apply to logic</span></label>`,
+    `<label class="${CHECK}"><span data-i18n="tlg_vset_count_label">No. of Truths</span>`,
+    `<select id="tlg-vset-count" class="${SELECT}"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>`,
     "</label>",
-    '<button type="button" id="tlg-vset-clear" class="tlg-btn" data-i18n="tlg_vset_clear">Clear set</button>',
+    `<button type="button" id="tlg-vset-clear" class="${BTN}" data-i18n="tlg_vset_clear">Clear set</button>`,
     "</div>",
     /* @edition-slot editor-004 */
-    '<div class="tlg-section">',
-    '<label class="tlg-check"><input type="checkbox" id="tlg-als-highlight" /><span data-i18n="tlg_als_highlight">Highlight ALS and AHS</span></label>',
+    `<div class="${SECTION}">`,
+    `<label class="${CHECK}"><input type="checkbox" id="tlg-als-highlight" /><span data-i18n="tlg_als_highlight">Highlight ALS and AHS</span></label>`,
     "</div>",
-    '<div class="tlg-section">',
-    '<label class="tlg-check"><input type="checkbox" id="tlg-black-rank0" /><span data-i18n="tlg_black_rank0">Black Rank 0 Links</span></label>',
+    `<div class="${SECTION}">`,
+    `<label class="${CHECK}"><input type="checkbox" id="tlg-black-rank0" /><span data-i18n="tlg_black_rank0">Black Rank 0 Links</span></label>`,
     "</div>",
-    '<div class="tlg-section">',
-    '<span class="tlg-heading" data-i18n="tlg_sets_title">Sets</span>',
-    '<span id="tlg-set-summary" class="tlg-set-summary"></span>',
-    '<ul id="tlg-set-list" class="tlg-list tlg-set-list"></ul>',
+    `<div class="${SECTION}">`,
+    '<span class="font-bold" data-i18n="tlg_sets_title">Sets</span>',
+    '<span id="tlg-set-summary" class="font-mono"></span>',
+    `<ul id="tlg-set-list" class="${LIST} w-full max-h-28 overflow-y-auto"></ul>`,
     "</div>",
   ].join("");
 
@@ -520,16 +546,17 @@ const TLG = (() => {
     closeMenu();
     const menu = document.createElement("div");
     menu.id = "tlg-cand-menu";
-    menu.className = "tlg-menu";
+    menu.className = MENU;
     const title = document.createElement("div");
-    title.className = "tlg-menu-title";
+    title.className = SUMMARY;
     title.textContent = `(${cand.n})${rc(cand)}`;
     menu.appendChild(title);
     for (const menuRole of ["truth", "link"]) {
       const row = document.createElement("div");
-      row.className = "tlg-menu-row";
+      row.className = MENU_ROW;
       row.dataset.role = menuRole;
       const label = document.createElement("span");
+      label.className = "min-w-12 font-semibold";
       label.textContent = roleLabel(menuRole);
       row.appendChild(label);
       for (const menuKind of ["row", "col", "box", "cell"]) {
@@ -537,7 +564,7 @@ const TLG = (() => {
         const exists = state.sets.some((s) => setKey(s) === setKey(set));
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "tlg-menu-btn";
+        btn.className = MENU_BTN;
         btn.dataset.kind = menuKind;
         btn.setAttribute("aria-pressed", exists ? "true" : "false");
         btn.textContent = `${exists ? "✓ " : ""}${t(`tlg_kind_${menuKind}`)}`;
@@ -552,7 +579,7 @@ const TLG = (() => {
     }
     const close = document.createElement("button");
     close.type = "button";
-    close.className = "tlg-menu-btn tlg-menu-close";
+    close.className = `${MENU_BTN} self-end`;
     close.textContent = t("tlg_menu_close");
     close.addEventListener("click", closeMenu);
     menu.appendChild(close);
@@ -563,9 +590,9 @@ const TLG = (() => {
     closeMenu();
     const menu = document.createElement("div");
     menu.id = "tlg-cand-menu";
-    menu.className = "tlg-menu";
+    menu.className = MENU;
     const title = document.createElement("div");
-    title.className = "tlg-menu-title";
+    title.className = SUMMARY;
     title.textContent = rc({ r, c });
     menu.appendChild(title);
     const order =
@@ -583,11 +610,11 @@ const TLG = (() => {
     };
     for (let i = 0; i < 9; i += 3) {
       const row = document.createElement("div");
-      row.className = "tlg-menu-row";
+      row.className = MENU_ROW;
       for (const n of order.slice(i, i + 3)) {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "tlg-menu-btn";
+        btn.className = MENU_BTN;
         btn.dataset.num = n;
         btn.textContent = n;
         btn.addEventListener("click", () => {
@@ -604,7 +631,7 @@ const TLG = (() => {
     refresh();
     const close = document.createElement("button");
     close.type = "button";
-    close.className = "tlg-menu-btn tlg-menu-close";
+    close.className = `${MENU_BTN} self-end`;
     close.textContent = t("tlg_menu_close");
     close.addEventListener("click", closeMenu);
     menu.appendChild(close);
@@ -1210,7 +1237,7 @@ const TLG = (() => {
     list.innerHTML = "";
     if (items.length === 0) {
       const li = document.createElement("li");
-      li.className = "tlg-empty";
+      li.className = "tlg-empty opacity-60 [font-family:inherit]";
       li.textContent = t(emptyKey);
       list.appendChild(li);
       return;
@@ -1277,10 +1304,10 @@ const TLG = (() => {
     else if (status === "pending") statusText = "";
     else if (status === "error") {
       statusText = t("tlg_status_error", errorText);
-      statusClass = "tlg-status-error";
+      statusClass = "text-[#dc2626] font-semibold";
     } else if (result.nperm === 0) {
       statusText = t("tlg_status_illegal");
-      statusClass = "tlg-status-error";
+      statusClass = "text-[#dc2626] font-semibold";
     } else if (result.kills.length === 0 && result.lives.length === 0) {
       statusText = t("tlg_status_none");
     } else if (isSolverMode) {
@@ -1288,7 +1315,7 @@ const TLG = (() => {
     }
     const statusEl = $("tlg-status");
     statusEl.textContent = statusText;
-    statusEl.className = `tlg-status ${statusClass}`;
+    statusEl.className = `min-h-[1lh] ${statusClass}`;
 
     for (const id of ["tlg-kills", "tlg-lives"]) {
       $(id).style.opacity = evaluating ? "0.45" : "";
@@ -1302,7 +1329,7 @@ const TLG = (() => {
               const cand = candOf(k.cand);
               return textItem(
                 `${rc(cand)}<>${cand.n}${k.kind === "cannibal" ? ` (${t("tlg_cannibal")})` : ""}`,
-                k.kind === "cannibal" ? "tlg-kill-cannibal" : "tlg-kill-external",
+                k.kind === "cannibal" ? "text-tlg-cannibal" : "text-tlg-kill",
               );
             })
           : [],
@@ -1313,7 +1340,7 @@ const TLG = (() => {
         r
           ? r.lives.map((key) => {
               const cand = candOf(key);
-              return textItem(`${rc(cand)}=${cand.n}`, "tlg-live");
+              return textItem(`${rc(cand)}=${cand.n}`, "text-tlg-live");
             })
           : [],
         "tlg_list_none",
@@ -1373,13 +1400,13 @@ const TLG = (() => {
       "tlg-set-list",
       state.sets.map((set) => {
         const li = document.createElement("li");
-        li.className = `tlg-set-item tlg-${set.kind} tlg-${set.role}`;
-        if (set.id === selectedSetId) li.classList.add("tlg-selected");
+        li.className = `tlg-${set.kind} tlg-${set.role} inline-flex items-center border border-tlg-panel-border rounded-md border-l-4 ${SET_EDGE[set.kind]}`;
+        if (set.id === selectedSetId) li.classList.add("outline-2", "outline-tlg-pending");
         const als = alsOfSet(r, set);
         if (als) li.style.backgroundColor = als;
         const label = document.createElement("button");
         label.type = "button";
-        label.className = "tlg-set-label";
+        label.className = `tlg-set-label ${SET_BUTTON}`;
         const members = membersOf(set);
         const extra = saturated.has(set.id)
           ? ` · ${t("tlg_rank0_link")}`
@@ -1393,7 +1420,7 @@ const TLG = (() => {
         });
         const del = document.createElement("button");
         del.type = "button";
-        del.className = "tlg-set-delete";
+        del.className = `${SET_BUTTON} font-bold hover:text-[#dc2626]`;
         del.textContent = "×";
         del.setAttribute("aria-label", t("tlg_delete"));
         del.addEventListener("click", () => toggleSet(set));
@@ -1427,7 +1454,8 @@ const TLG = (() => {
     if (!anchor) return;
     const panel = document.createElement("div");
     panel.id = "tlg-panel";
-    panel.className = "tlg-panel hidden mt-2";
+    panel.className =
+      "flex hidden flex-col gap-[0.4rem] p-[0.6rem] border border-tlg-panel-border rounded-md bg-tlg-panel-bg text-nc-tx text-[0.8rem] mt-2";
     panel.innerHTML = PANEL_HTML;
     anchor.parentNode.insertBefore(panel, anchor);
     panel.querySelectorAll("[data-i18n]").forEach((node) => {

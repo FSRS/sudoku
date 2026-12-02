@@ -13,7 +13,7 @@
     primary:
       "px-3 py-1 bg-blue-600 text-white text-sm font-semibold rounded hover:bg-blue-700 shadow-sm transition-colors",
     plain:
-      "px-2 py-1 bg-gray-200 text-gray-800 text-sm font-semibold rounded hover:bg-gray-300 dark:bg-slate-700 dark:hover:bg-slate-600 shadow-sm transition-colors",
+      "px-2 py-1 bg-gray-200 text-gray-800 dark:text-gray-50 dark:disabled:text-gray-50! text-sm font-semibold rounded hover:bg-gray-300 dark:bg-slate-700 dark:hover:bg-slate-600 shadow-sm transition-colors",
   };
 
   function extractPuzzle(line) {
@@ -117,12 +117,12 @@
 
     const box = element(
       "div",
-      "bg-white dark:bg-gray-800 p-3 sm:p-4 rounded-lg shadow-xl w-[95vw] max-w-sm flex flex-col border border-gray-200 dark:border-gray-700 relative max-h-[85vh] overflow-hidden",
+      "bg-nc-header p-3 sm:p-4 rounded-lg shadow-xl w-[95vw] max-w-sm flex flex-col border border-gray-200 dark:border-gray-700 relative max-h-[85vh] overflow-hidden",
     );
     box.tabIndex = -1;
     const title = element(
       "h3",
-      "text-lg font-bold mb-2 text-gray-800 dark:text-gray-100",
+      "text-lg font-bold mb-2 text-gray-800 dark:text-gray-50",
       "batch_title",
     );
     title.id = "batch-rating-title";
@@ -133,12 +133,12 @@
     );
     const help = element(
       "p",
-      "mb-2 text-sm text-gray-600 dark:text-gray-300",
+      "mb-2 text-sm text-gray-600 dark:text-gray-200",
       "batch_help",
     );
     const input = element(
       "textarea",
-      "shadow-sm focus:ring-blue-500 focus:border-blue-500 block w-full text-xs border border-gray-300 rounded-md p-2 resize-y whitespace-pre overflow-x-auto font-mono",
+      "shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:focus:border-gray-600 block w-full text-xs border border-gray-300 dark:border-gray-600 rounded-md p-2 resize-y whitespace-pre overflow-x-auto font-mono",
     );
     input.id = "batch-rating-input";
     input.rows = 8;
@@ -160,16 +160,16 @@
     const stopButton = button("batch-rating-stop", "plain", "batch_stop", stop);
     actions.append(fileButton, startButton, stopButton, file);
 
-    const progress = element("p", "mt-2 text-sm text-gray-700 dark:text-gray-200");
+    const progress = element("p", "mt-2 text-sm text-gray-700 dark:text-gray-100");
     progress.id = "batch-rating-progress";
     progress.setAttribute("aria-live", "polite");
-    const summary = element("p", "mt-1 text-sm text-gray-600 dark:text-gray-300");
+    const summary = element("p", "mt-1 text-sm text-gray-600 dark:text-gray-200");
     summary.id = "batch-rating-summary";
     body.append(help, input, actions, progress, summary);
 
     const footer = element(
       "div",
-      "mt-3 flex flex-wrap justify-between gap-2 pt-3 border-t border-gray-300 dark:border-gray-700",
+      "mt-3 flex flex-wrap justify-between gap-2 pt-3 border-t border-gray-300 dark:border-gray-600",
     );
     const downloads = element("div", "flex flex-wrap gap-2");
     const txtButton = button("batch-rating-txt", "plain", "batch_download_txt", () =>

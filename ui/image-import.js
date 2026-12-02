@@ -433,7 +433,7 @@
     button.id = "image-import-btn";
     button.className = copyButton.className
       .split(/\s+/)
-      .filter((name) => name && !/^(hover:)?bg-/.test(name))
+      .filter((name) => name && !/^(dark:|(hover:)?bg-)/.test(name))
       .concat("bg-purple-600", "hover:bg-purple-700")
       .join(" ");
     button.dataset.tooltip = t("tooltip_image_import");
@@ -495,8 +495,8 @@
   };
   const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   const BUTTON_BASE =
-    "px-3 py-2 text-sm font-semibold rounded-md shadow-sm transition-colors";
-  const BUTTON_SECONDARY = `${BUTTON_BASE} bg-gray-200 text-gray-800 hover:bg-gray-300 dark:bg-slate-700 dark:hover:bg-slate-600`;
+    "px-3 py-2 min-h-11 text-sm font-semibold rounded-md shadow-sm transition-colors";
+  const BUTTON_SECONDARY = `${BUTTON_BASE} bg-gray-200 text-gray-800 dark:text-gray-50 hover:bg-gray-300 dark:bg-slate-700 dark:hover:bg-slate-600`;
   const BUTTON_PRIMARY = `${BUTTON_BASE} bg-blue-600 text-white hover:bg-blue-700`;
   const PROMPTS = {
     discard: ["image_import_discard_confirm", "image_import_discard_desc", "image_import_discard", "bg-red-600 hover:bg-red-700"],
@@ -508,11 +508,12 @@
     ],
   };
   const KEY_SIZE = "h-12 px-0 text-lg font-bold";
-  const TOOL_SIZE = "px-2 py-2 text-sm font-bold";
+  const TOOL_SIZE = "flex-auto px-2 py-2 min-h-11 text-sm font-bold";
+  const MODE_SIZE = "col-span-full px-2 py-2 min-h-11 text-sm font-bold";
   // A function, not a constant: NUMBER_PAD_BUTTON_LOOK is declared in core.js, which runs after this file.
-  // pressed is "active" or "active-green": the classes #mode-toggle-btn wears, border-gray-300 included for its dark border.
+  // pressed is "active" or "active-green": the classes #mode-toggle-btn wears.
   const padLook = (size, pressed) =>
-    `${size} ${NUMBER_PAD_BUTTON_LOOK}${pressed ? ` control-btn ${pressed} border-gray-300` : ""}`;
+    `${size} ${NUMBER_PAD_BUTTON_LOOK}${pressed ? ` control-btn ${pressed}` : ""}`;
   const UNIFORM_LINES = Array.from(
     { length: 10 },
     (unused, i) => (i * PREVIEW_SIZE) / 9,
@@ -542,7 +543,7 @@
 
     const panel = element(
       "div",
-      "bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-200 dark:border-gray-700 relative text-gray-800 dark:text-gray-100",
+      "bg-nc-header rounded-lg shadow-xl border border-gray-200 dark:border-gray-700 relative text-gray-800 dark:text-gray-50",
     );
     panel.id = "image-import-dialog";
     panel.setAttribute("role", "dialog");
@@ -558,13 +559,13 @@
 
     const title = element(
       "h3",
-      "text-lg font-bold mb-1 text-gray-800 dark:text-gray-100",
+      "text-lg font-bold mb-1 text-gray-800 dark:text-gray-50",
       "image_import_title",
     );
     title.id = "image-import-title";
     const help = element(
       "p",
-      "text-sm text-gray-600 dark:text-gray-300 mb-2",
+      "text-sm text-gray-600 dark:text-gray-200 mb-2",
       "image_import_help",
     );
     help.id = "image-import-help";
@@ -579,11 +580,10 @@
       "border-radius:4px";
     canvas.addEventListener("click", onCanvasClick);
 
-    const cellStatus = element("p", "text-sm font-semibold");
+    const cellStatus = element("p", "text-sm font-semibold min-h-5");
     cellStatus.id = "image-import-cell-status";
     cellStatus.setAttribute("role", "status");
     cellStatus.setAttribute("aria-live", "polite");
-    cellStatus.style.minHeight = "1.25rem";
 
     const pad = element("div", "grid grid-cols-9 gap-1 mt-2 min-[880px]:grid-cols-3");
     const digitKeys = [];
@@ -594,10 +594,8 @@
       key.addEventListener("click", () => setSelectedDigit(digit));
       digitKeys.push(key);
     }
-    const mode = element("button", padLook(TOOL_SIZE), "btn_number");
+    const mode = element("button", padLook(MODE_SIZE), "btn_number");
     mode.type = "button";
-    mode.style.gridColumn = "1 / -1";
-    mode.style.minHeight = "2.75rem";
     mode.addEventListener("click", toggleInputMode);
     pad.append(...digitKeys, mode);
 
@@ -605,8 +603,6 @@
     const tool = (i18nKey, onClick) => {
       const button = element("button", padLook(TOOL_SIZE), i18nKey);
       button.type = "button";
-      button.style.flex = "1 1 auto";
-      button.style.minHeight = "2.75rem";
       button.addEventListener("click", onClick);
       tools.append(button);
       return button;
@@ -624,17 +620,14 @@
 
     const actions = element(
       "div",
-      "flex flex-wrap gap-2 mt-3 justify-end bg-white dark:bg-gray-800",
+      "flex flex-wrap gap-2 mt-3 justify-end bg-nc-header sticky bottom-0 pt-2 pb-1",
     );
-    actions.style.cssText = "position:sticky;bottom:0;padding:0.5rem 0 0.25rem";
     const cancel = element("button", BUTTON_SECONDARY, "btn_cancel");
     cancel.type = "button";
-    cancel.style.minHeight = "2.75rem";
     cancel.addEventListener("click", requestCancel);
     const load = element("button", BUTTON_PRIMARY, "btn_load");
     load.type = "button";
     load.id = "image-import-load-btn";
-    load.style.minHeight = "2.75rem";
     load.addEventListener("click", () => confirmDialog());
     actions.append(cancel, load);
 
@@ -653,7 +646,7 @@
     discardLayer.id = "image-import-discard";
     const discardCard = element(
       "div",
-      "bg-white dark:bg-gray-800 p-6 rounded-lg shadow-xl w-80 text-center border border-gray-200 dark:border-gray-700 relative",
+      "bg-nc-header p-6 rounded-lg shadow-xl w-80 text-center border border-gray-200 dark:border-gray-600 relative dark:bg-gray-800 dark:text-gray-100",
     );
     discardCard.setAttribute("role", "alertdialog");
     discardCard.setAttribute("aria-modal", "true");
@@ -662,25 +655,24 @@
     discardCard.style.maxWidth = "calc(100vw - 2rem)";
     const discardTitle = element(
       "h3",
-      "text-xl font-bold mb-2 text-gray-800 dark:text-gray-100",
+      "text-xl font-bold mb-2 text-gray-800 dark:text-gray-50",
       "image_import_discard_confirm",
     );
     discardTitle.id = "image-import-discard-title";
     const discardDesc = element(
       "p",
-      "text-gray-600 dark:text-gray-300 mb-6 text-sm",
+      "text-gray-600 dark:text-gray-200 mb-6 text-sm",
       "image_import_discard_desc",
     );
     discardDesc.id = "image-import-discard-desc";
     const discardChoices = element("div", "flex flex-col gap-3");
     const discard = element(
       "button",
-      "w-full px-4 py-2 bg-red-600 text-white font-semibold rounded-md hover:bg-red-700 shadow-sm transition-colors",
+      "w-full px-4 py-2 min-h-11 bg-red-600 text-white font-semibold rounded-md hover:bg-red-700 shadow-sm transition-colors",
       "image_import_discard",
     );
     discard.type = "button";
     discard.id = "image-import-discard-btn";
-    discard.style.minHeight = "2.75rem";
     discard.addEventListener("click", () => {
       const kind = dialog?.prompt?.kind;
       if (kind === "discard") closeDialog();
@@ -691,12 +683,11 @@
     });
     const keep = element(
       "button",
-      "w-full px-4 py-2 bg-gray-200 text-gray-800 font-semibold rounded-md hover:bg-gray-300 shadow-sm transition-colors dark:bg-slate-700 dark:hover:bg-slate-600",
+      "w-full px-4 py-2 min-h-11 bg-gray-200 text-gray-800 dark:text-gray-50 font-semibold rounded-md hover:bg-gray-300 shadow-sm transition-colors dark:bg-slate-700 dark:hover:bg-slate-600",
       "image_import_keep_editing",
     );
     keep.type = "button";
     keep.id = "image-import-keep-btn";
-    keep.style.minHeight = "2.75rem";
     keep.addEventListener("click", hidePrompt);
     discardChoices.append(discard, keep);
     discardCard.append(discardTitle, discardDesc, discardChoices);
@@ -1007,7 +998,7 @@
       node.dataset.i18n = key;
       node.textContent = t(key, cells.length, names.join(", "));
     }
-    ui.promptGo.className = `w-full px-4 py-2 text-white font-semibold rounded-md shadow-sm transition-colors ${color}`;
+    ui.promptGo.className = `w-full px-4 py-2 min-h-11 text-white font-semibold rounded-md shadow-sm transition-colors ${color}`;
   }
 
   function hidePrompt() {
@@ -1384,7 +1375,7 @@
     lines.push([t("image_import_counts", givens, placed, candidateCells), ""]);
     if (conflicts.size) {
       const digits = [...new Set([...conflicts].map((i) => cells[i].digit))].sort();
-      lines.push([t("image_import_duplicate", digits.join(", ")), "text-red-600 font-semibold"]);
+      lines.push([t("image_import_duplicate", digits.join(", ")), "text-red-600 dark:text-[#f87171] font-semibold"]);
     }
     let doubted = 0;
     for (let i = 0; i < 81; i++) if (isDoubted(i)) doubted++;
@@ -1394,7 +1385,7 @@
     if (dialog.multipleBoards) {
       lines.push([t("image_import_multiple_boards"), "text-orange-600 dark:text-orange-400"]);
     }
-    if (dialog.error) lines.push([dialog.error, "text-red-600 font-semibold"]);
+    if (dialog.error) lines.push([dialog.error, "text-red-600 dark:text-[#f87171] font-semibold"]);
     return lines;
   }
 
@@ -1434,7 +1425,7 @@
     ui.mode.dataset.i18n = modeKey;
     ui.mode.textContent = t(modeKey);
     ui.mode.setAttribute("aria-pressed", String(dialog.pencil));
-    ui.mode.className = padLook(TOOL_SIZE, modeLook);
+    ui.mode.className = padLook(MODE_SIZE, modeLook);
     ui.view.setAttribute("aria-pressed", String(dialog.resultOnly));
     // Disabled without a preview: .control-btn.active would outrank custom.css's disabled look.
     ui.view.className = padLook(TOOL_SIZE, dialog.preview && dialog.resultOnly && "active");
