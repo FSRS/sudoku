@@ -679,7 +679,7 @@ function getTechniqueOrder() {
 }
 
 function isTouchDevice() {
-  return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+  return window.matchMedia("(pointer: coarse)").matches;
 }
 
 function updateSolverToggleButton() {
