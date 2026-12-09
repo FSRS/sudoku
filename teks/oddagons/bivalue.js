@@ -1,12 +1,12 @@
 Object.assign(techniques, {
-  _buildBivalueOddagonVisualPlan: (
+  _buildOddagonVisualPlan: (
     loop,
-    extraCells,
-    d1,
-    d2,
+    guardianIds,
+    baseDigits,
     removals,
     pencils,
     subsetCells = [],
+    subsetShowsBase = true,
   ) => ({
     highlight: { digit: null, state: 0 },
     cellColors: [
@@ -27,32 +27,26 @@ Object.assign(techniques, {
       ...loop.flatMap((id) => {
         const r = Math.floor(id / 9);
         const c = id % 9;
-        return [d1, d2]
+        return baseDigits
           .filter((num) => pencils[r][c].has(num))
           .map((num) => ({ r, c, num, color: 7 }));
       }),
-      ...extraCells.flatMap((id) => {
+      ...guardianIds.flatMap((id) => {
         const r = Math.floor(id / 9);
         const c = id % 9;
         return [...pencils[r][c]]
-          .filter((num) => num !== d1 && num !== d2)
+          .filter((num) => !baseDigits.includes(num))
           .map((num) => ({ r, c, num, color: 3 }));
       }),
       ...subsetCells.flatMap((id) => {
         const r = Math.floor(id / 9);
         const c = id % 9;
         return [...pencils[r][c]]
-          .filter((num) => num !== d1 && num !== d2)
+          .filter((num) => subsetShowsBase || !baseDigits.includes(num))
           .map((num) => ({ r, c, num, color: 4 }));
       }),
     ],
-    candidateMarks: removals.map(({ r, c, num }) => ({
-      r,
-      c,
-      num,
-      marker: "slash",
-      color: 0,
-    })),
+    candidateMarks: techniques._slashMarks(removals),
   }),
 
   bivalueOddagon: (board, pencils, findAll = false) =>
@@ -68,101 +62,13 @@ Object.assign(techniques, {
 
   _bivalueOddagonSearch: (board, pencils, findAll, coverable) => {
     const results = [];
-
-    const getHouse = (cell, type) => {
-      const r = Math.floor(cell / 9);
-      const c = cell % 9;
-      if (type === 0) return r;
-      if (type === 1) return 9 + c;
-      if (type === 2) return 18 + (Math.floor(r / 3) * 3 + Math.floor(c / 3));
-    };
-
-    const getHouses = (cell) => {
-      const r = Math.floor(cell / 9);
-      const c = cell % 9;
-      return [r, 9 + c, 18 + (Math.floor(r / 3) * 3 + Math.floor(c / 3))];
-    };
-
-    const housesMap = Array.from({ length: 27 }, () => []);
-    for (let i = 0; i < 81; i++) {
-      const h = getHouses(i);
-      housesMap[h[0]].push(i);
-      housesMap[h[1]].push(i);
-      housesMap[h[2]].push(i);
-    }
+    const getHouse = techniques._guardianHouseOf;
+    const getHouses = techniques._housesOf;
+    const getSharedHouses = techniques._sharedHouses;
+    const getPeerIntersection = techniques._commonPeerIds;
+    const maskFromSet = techniques._bits.maskFromSet;
 
     const isPow2 = (n) => (n & (n - 1)) === 0 && n !== 0;
-    const trailingZeroCount = (n) => {
-      if (n === 0) return 32;
-      let count = 0;
-      while ((n & 1) === 0) {
-        count++;
-        n >>= 1;
-      }
-      return count;
-    };
-    const popCount = (n) => {
-      let count = 0;
-      while (n) {
-        count += n & 1;
-        n >>= 1;
-      }
-      return count;
-    };
-
-    const getSharedHouse = (cells) => {
-      if (cells.length === 0) return -1;
-      let shared = [true, true, true];
-      const r0 = Math.floor(cells[0] / 9),
-        c0 = cells[0] % 9,
-        b0 = Math.floor(r0 / 3) * 3 + Math.floor(c0 / 3);
-      for (let i = 1; i < cells.length; i++) {
-        const r = Math.floor(cells[i] / 9),
-          c = cells[i] % 9,
-          b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
-        if (r !== r0) shared[0] = false;
-        if (c !== c0) shared[1] = false;
-        if (b !== b0) shared[2] = false;
-      }
-      if (shared[0]) return r0;
-      if (shared[1]) return 9 + c0;
-      if (shared[2]) return 18 + b0;
-      return -1;
-    };
-
-    const getSharedHousesList = (cells) => {
-      if (cells.length === 0) return [];
-      let shared = [true, true, true];
-      const r0 = Math.floor(cells[0] / 9),
-        c0 = cells[0] % 9,
-        b0 = Math.floor(r0 / 3) * 3 + Math.floor(c0 / 3);
-      for (let i = 1; i < cells.length; i++) {
-        const r = Math.floor(cells[i] / 9),
-          c = cells[i] % 9,
-          b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
-        if (r !== r0) shared[0] = false;
-        if (c !== c0) shared[1] = false;
-        if (b !== b0) shared[2] = false;
-      }
-      const list = [];
-      if (shared[0]) list.push(r0);
-      if (shared[1]) list.push(9 + c0);
-      if (shared[2]) list.push(18 + b0);
-      return list;
-    };
-
-    const getPeerIntersection = (cells) => {
-      if (cells.length === 0) return [];
-      let common = PEER_MAP[cells[0]];
-      for (let i = 1; i < cells.length; i++) {
-        common &= PEER_MAP[cells[i]];
-      }
-      const res = [];
-      for (let i = 0; i < 81; i++) {
-        if ((common & (1n << BigInt(i))) !== 0n) res.push(i);
-      }
-      return res;
-    };
 
     const getGuardiansStr = (extraCells, d1, d2) => {
       const guardiansByDigit = new Map();
@@ -220,10 +126,7 @@ Object.assign(techniques, {
 
             const id = r * 9 + c;
 
-            let mask = 0;
-            for (const num of pencils[r][c]) {
-              mask |= 1 << (num - 1);
-            }
+            const mask = maskFromSet(pencils[r][c]);
 
             // Store candidates for EVERY unsolved cell.
             allCellMasks[id] = mask;
@@ -255,7 +158,7 @@ Object.assign(techniques, {
             const nextHouse = getHouse(previousCell, houseType);
             if (nextHouse === previousHouse) continue;
 
-            const houseCells = housesMap[nextHouse];
+            const houseCells = UNIT_IDS[nextHouse];
             let loopCellsInThisHouse = 0;
             let hasStartCell = false;
             for (const cell of houseCells) {
@@ -316,15 +219,14 @@ Object.assign(techniques, {
                 const cMask = cellMasks[cell];
                 const newExtraDigitsMask =
                   extraDigitsMask | (cMask & ~comparer);
-                const isExtra = popCount(cMask) > 2;
+                const isExtra = pop(cMask) > 2;
                 const newExtraCells = isExtra
                   ? [...extraCells, cell]
                   : [...extraCells];
 
                 let shouldProceed = false;
-                const firstSharedHouse = coverable
-                  ? -1
-                  : getSharedHouse(newExtraCells);
+                const sharesHouse =
+                  !coverable && getSharedHouses(newExtraCells).length > 0;
                 if (coverable) {
                   shouldProceed =
                     !isExtra ||
@@ -335,12 +237,11 @@ Object.assign(techniques, {
                           .map((digit) => [id, digit]),
                       ),
                     );
-                } else if (firstSharedHouse !== -1) shouldProceed = true;
+                } else if (sharesHouse) shouldProceed = true;
                 else if (newExtraCells.length < 3) shouldProceed = true;
                 else {
                   if (isPow2(newExtraDigitsMask)) {
-                    const extraDigit =
-                      trailingZeroCount(newExtraDigitsMask) + 1;
+                    const extraDigit = lowest(newExtraDigitsMask) + 1;
                     const peers = getPeerIntersection(newExtraCells);
                     let hasDigitInPeers = false;
                     for (const p of peers) {
@@ -377,7 +278,7 @@ Object.assign(techniques, {
         };
 
         for (const cell of cellsContainingBothTwoDigits) {
-          const isExtra = popCount(cellMasks[cell]) > 2;
+          const isExtra = pop(cellMasks[cell]) > 2;
           const extra = isExtra ? [cell] : [];
           dfs(cell, cell, -1, new Set([cell]), [cell], extra, 0);
         }
@@ -410,7 +311,7 @@ Object.assign(techniques, {
 
             if (!isPow2(mask)) return null;
 
-            const extraDigit = trailingZeroCount(mask) + 1;
+            const extraDigit = lowest(mask) + 1;
             const peers = getPeerIntersection(extraCells);
             const elimMap = [];
             for (const p of peers) {
@@ -447,11 +348,10 @@ Object.assign(techniques, {
                     pathStr,
                   ),
                 },
-                visualPlan: techniques._buildBivalueOddagonVisualPlan(
+                visualPlan: techniques._buildOddagonVisualPlan(
                   loop,
                   extraCells,
-                  d1,
-                  d2,
+                  [d1, d2],
                   elimMap,
                   pencils,
                 ),
@@ -473,7 +373,7 @@ Object.assign(techniques, {
             }
 
             // Type 3 requires all extra cells to share at least one house.
-            const sharedHouses = getSharedHousesList(extraCells);
+            const sharedHouses = getSharedHouses(extraCells);
 
             if (sharedHouses.length === 0) {
               return null;
@@ -486,10 +386,10 @@ Object.assign(techniques, {
               return null;
             }
             const otherDigitsMask = extraCellsUnionMask & ~comparer;
-            const otherDigitsCount = popCount(otherDigitsMask);
+            const otherDigitsCount = pop(otherDigitsMask);
             for (const house of sharedHouses) {
               let hasPairValue = false;
-              for (const cell of housesMap[house]) {
+              for (const cell of UNIT_IDS[house]) {
                 const r = Math.floor(cell / 9);
                 const c = cell % 9;
                 const value = board[r][c];
@@ -503,7 +403,7 @@ Object.assign(techniques, {
                 continue;
               }
               const otherCellsInHouse = [];
-              for (const cell of housesMap[house]) {
+              for (const cell of UNIT_IDS[house]) {
                 const r = Math.floor(cell / 9);
                 const c = cell % 9;
                 if (board[r][c] === 0 && !loop.includes(cell)) {
@@ -528,7 +428,7 @@ Object.assign(techniques, {
                   }
 
                   // N cells / N+1 candidates = ALS.
-                  if (popCount(comboMask) !== size + 1) {
+                  if (pop(comboMask) !== size + 1) {
                     continue;
                   }
 
@@ -538,7 +438,7 @@ Object.assign(techniques, {
                     continue;
                   }
                   const elimMap = [];
-                  for (const cell of housesMap[house]) {
+                  for (const cell of UNIT_IDS[house]) {
                     const r = Math.floor(cell / 9);
                     const c = cell % 9;
 
@@ -592,14 +492,14 @@ Object.assign(techniques, {
                           subsetStr,
                         ),
                       },
-                      visualPlan: techniques._buildBivalueOddagonVisualPlan(
+                      visualPlan: techniques._buildOddagonVisualPlan(
                         loop,
                         extraCells,
-                        d1,
-                        d2,
+                        [d1, d2],
                         elimMap,
                         pencils,
                         combo,
+                        false,
                       ),
                       tlg: tlg.logic(),
                     };
@@ -715,7 +615,7 @@ Object.assign(techniques, {
 
             if (elims.length > 0) {
               const tlg = loopTlg(loop, d1, d2, elims);
-              const extraDigit = trailingZeroCount(mask) + 1;
+              const extraDigit = lowest(mask) + 1;
               tlg.link([
                 [c1, extraDigit],
                 [c2, extraDigit],
@@ -745,11 +645,10 @@ Object.assign(techniques, {
                     pathStr,
                   ),
                 },
-                visualPlan: techniques._buildBivalueOddagonVisualPlan(
+                visualPlan: techniques._buildOddagonVisualPlan(
                   loop,
                   extraCells,
-                  d1,
-                  d2,
+                  [d1, d2],
                   elims,
                   pencils,
                 ),

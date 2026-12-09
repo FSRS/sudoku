@@ -28,6 +28,24 @@ Object.assign(techniques, {
     return values;
   },
 
+  _uniquenessOptions: (board, optionsOrFindAll, requestedFindAll) => {
+    const options =
+      optionsOrFindAll && typeof optionsOrFindAll === "object"
+        ? optionsOrFindAll
+        : {};
+    const avoidable = options.avoidable === true;
+    return {
+      findAll:
+        typeof optionsOrFindAll === "boolean"
+          ? optionsOrFindAll
+          : requestedFindAll,
+      avoidable,
+      filledValues: avoidable
+        ? techniques._getAvoidableFilledValues(board)
+        : null,
+    };
+  },
+
   /**
    * @param {Uint8Array|null} filledValues - when supplied, a cell already
    *   holding a digit counts as carrying that digit, so rectangles may span
@@ -128,6 +146,17 @@ Object.assign(techniques, {
     return rects;
   },
 
+  _findRectangleBodies: (pencils, avoidable, filledValues) =>
+    techniques
+      ._findUniquenessRectangles(pencils, !avoidable, filledValues)
+      .filter(({ cells }) => {
+        if (!avoidable) return true;
+        const placedCount = cells.filter(
+          ([r, c]) => filledValues[r * 9 + c] !== 0,
+        ).length;
+        return placedCount > 0 && placedCount < cells.length;
+      }),
+
   _uniquenessRectangleGuardianPatterns: (board, pencils) => {
     const patterns = [];
     for (const { cells, digits } of techniques._findUniquenessRectangles(
@@ -175,11 +204,7 @@ Object.assign(techniques, {
     return patterns;
   },
 
-  _findUniqueRectangleXyWings: (board, pencils, rectangles = null) => {
-    const rects =
-      rectangles || techniques._findUniquenessRectangles(pencils) || [];
-    if (rects.length === 0) return [];
-
+  _xyWingTables: (board, pencils) => {
     const candidateMasks = new Uint16Array(81);
     const candidateCells = Array(10).fill(0n);
     const bivalueCells = Array.from({ length: 10 }, () => []);
@@ -195,6 +220,64 @@ Object.assign(techniques, {
         }
       }
     }
+    return { candidateMasks, candidateCells, bivalueCells };
+  },
+
+  _forEachXyWing: (tables, ids, x, z, visit) => {
+    const { candidateMasks, candidateCells, bivalueCells } = tables;
+    const bit = (digit) => 1 << (digit - 1);
+    const body = new Set(ids);
+    const sourceMask = (digit) =>
+      ids.reduce(
+        (mask, id) =>
+          candidateMasks[id] & bit(digit) ? mask | CELL_MASK[id] : mask,
+        0n,
+      );
+    const xSources = sourceMask(x);
+    const zSources = sourceMask(z);
+    const xWings = bivalueCells[x].filter(
+      (id) => !body.has(id) && (xSources & ~PEER_MAP[id]) === 0n,
+    );
+    const zWings = bivalueCells[z].filter(
+      (id) => !body.has(id) && (zSources & ~PEER_MAP[id]) === 0n,
+    );
+
+    for (const xWing of xWings) {
+      const pivotMask = candidateMasks[xWing] & ~bit(x);
+      if (techniques._bits.popcount(pivotMask) !== 1) continue;
+      const [pivotDigit] = techniques._bits.maskToDigits(pivotMask);
+      const expectedZWing = bit(z) | bit(pivotDigit);
+
+      for (const zWing of zWings) {
+        if (xWing === zWing || candidateMasks[zWing] !== expectedZWing) {
+          continue;
+        }
+        const eliminationMask =
+          PEER_MAP[xWing] & PEER_MAP[zWing] & candidateCells[pivotDigit];
+        if (eliminationMask === 0n) continue;
+
+        const removals = [];
+        for (let id = 0; id < 81; id++) {
+          if ((eliminationMask & CELL_MASK[id]) === 0n) continue;
+          removals.push({
+            r: Math.floor(id / 9),
+            c: id % 9,
+            num: pivotDigit,
+          });
+        }
+        if (visit(xWing, zWing, pivotDigit, removals)) return true;
+      }
+    }
+    return false;
+  },
+
+  _findUniqueRectangleXyWings: (board, pencils, rectangles = null) => {
+    const rects =
+      rectangles || techniques._findUniquenessRectangles(pencils) || [];
+    if (rects.length === 0) return [];
+
+    const tables = techniques._xyWingTables(board, pencils);
+    const { candidateMasks } = tables;
 
     const crossGroupPairIndex = (first, second) => {
       let index = 0;
@@ -286,59 +369,13 @@ Object.assign(techniques, {
         const [extraDigit1, extraDigit2] =
           techniques._bits.maskToDigits(extraMask);
 
-        const sourceMask1 = ids.reduce(
-          (mask, id) =>
-            candidateMasks[id] & (1 << (extraDigit1 - 1))
-              ? mask | CELL_MASK[id]
-              : mask,
-          0n,
-        );
-        const sourceMask2 = ids.reduce(
-          (mask, id) =>
-            candidateMasks[id] & (1 << (extraDigit2 - 1))
-              ? mask | CELL_MASK[id]
-              : mask,
-          0n,
-        );
-        const branchGroup1 = bivalueCells[extraDigit1].filter(
-          (id) => (sourceMask1 & ~PEER_MAP[id]) === 0n,
-        );
-        const branchGroup2 = bivalueCells[extraDigit2].filter(
-          (id) => (sourceMask2 & ~PEER_MAP[id]) === 0n,
-        );
-
-        let proof = null;
-        for (const branch1 of branchGroup1) {
-          const pivotMask = candidateMasks[branch1] & ~(1 << (extraDigit1 - 1));
-          if (techniques._bits.popcount(pivotMask) !== 1) continue;
-          const [pivotDigit] = techniques._bits.maskToDigits(pivotMask);
-          const requiredBranch2Mask =
-            (1 << (extraDigit2 - 1)) | (1 << (pivotDigit - 1));
-
-          for (const branch2 of branchGroup2) {
-            if (
-              branch1 === branch2 ||
-              candidateMasks[branch2] !== requiredBranch2Mask
-            ) {
-              continue;
-            }
-
-            const eliminationMask =
-              PEER_MAP[branch1] &
-              PEER_MAP[branch2] &
-              candidateCells[pivotDigit];
-            if (eliminationMask === 0n) continue;
-
-            const removals = [];
-            for (let id = 0; id < 81; id++) {
-              if ((eliminationMask & CELL_MASK[id]) === 0n) continue;
-              removals.push({
-                r: Math.floor(id / 9),
-                c: id % 9,
-                num: pivotDigit,
-              });
-            }
-            proof = {
+        const found = techniques._forEachXyWing(
+          tables,
+          ids,
+          extraDigit1,
+          extraDigit2,
+          (branch1, branch2, pivotDigit, removals) => {
+            foundByPattern.set(index, {
               patternIndex: index,
               cells: rect.cells.map(([r, c]) => [r, c]),
               d1,
@@ -351,15 +388,11 @@ Object.assign(techniques, {
               pivotDigit,
               extraDigits: [extraDigit1, extraDigit2],
               removals,
-            };
-            break;
-          }
-          if (proof) break;
-        }
-        if (proof) {
-          foundByPattern.set(index, proof);
-          break;
-        }
+            });
+            return true;
+          },
+        );
+        if (found) break;
       }
     }
 
@@ -372,21 +405,8 @@ Object.assign(techniques, {
     const placed = filledValues || techniques._getAvoidableFilledValues(board);
     if (!placed) return [];
 
-    const candidateMasks = new Uint16Array(81);
-    const candidateCells = Array(10).fill(0n);
-    const bivalueCells = Array.from({ length: 10 }, () => []);
-    for (let r = 0; r < 9; r++) {
-      for (let c = 0; c < 9; c++) {
-        if (board[r][c] !== 0) continue;
-        const id = r * 9 + c;
-        const mask = techniques._bits.maskFromSet(pencils[r][c]);
-        candidateMasks[id] = mask;
-        for (const digit of pencils[r][c]) {
-          candidateCells[digit] |= CELL_MASK[id];
-          if (pencils[r][c].size === 2) bivalueCells[digit].push(id);
-        }
-      }
-    }
+    const tables = techniques._xyWingTables(board, pencils);
+    const { candidateMasks } = tables;
 
     const bit = (digit) => 1 << (digit - 1);
     const digits = techniques._bits.maskToDigits;
@@ -518,45 +538,12 @@ Object.assign(techniques, {
     const proofs = [];
     const seen = new Set();
     for (const pattern of patterns) {
-      const body = new Set(pattern.ids);
-      const sourceMask = (digit) =>
-        pattern.ids.reduce(
-          (mask, id) =>
-            candidateMasks[id] & bit(digit) ? mask | CELL_MASK[id] : mask,
-          0n,
-        );
-      const xSources = sourceMask(pattern.x);
-      const zSources = sourceMask(pattern.z);
-      const xWings = bivalueCells[pattern.x].filter(
-        (id) => !body.has(id) && (xSources & ~PEER_MAP[id]) === 0n,
-      );
-      const zWings = bivalueCells[pattern.z].filter(
-        (id) => !body.has(id) && (zSources & ~PEER_MAP[id]) === 0n,
-      );
-
-      for (const xWing of xWings) {
-        const pivotMask = candidateMasks[xWing] & ~bit(pattern.x);
-        if (popcount(pivotMask) !== 1) continue;
-        const [pivotDigit] = digits(pivotMask);
-        const expectedZWing = bit(pattern.z) | bit(pivotDigit);
-
-        for (const zWing of zWings) {
-          if (xWing === zWing || candidateMasks[zWing] !== expectedZWing) {
-            continue;
-          }
-          const eliminationMask =
-            PEER_MAP[xWing] & PEER_MAP[zWing] & candidateCells[pivotDigit];
-          if (eliminationMask === 0n) continue;
-
-          const removals = [];
-          for (let id = 0; id < 81; id++) {
-            if ((eliminationMask & CELL_MASK[id]) === 0n) continue;
-            removals.push({
-              r: Math.floor(id / 9),
-              c: id % 9,
-              num: pivotDigit,
-            });
-          }
+      techniques._forEachXyWing(
+        tables,
+        pattern.ids,
+        pattern.x,
+        pattern.z,
+        (xWing, zWing, pivotDigit, removals) => {
           const key = [
             [...pattern.ids].sort((a, b) => a - b).join(","),
             [xWing, zWing].sort((a, b) => a - b).join(","),
@@ -566,7 +553,7 @@ Object.assign(techniques, {
               .sort()
               .join(";"),
           ].join("|");
-          if (seen.has(key)) continue;
+          if (seen.has(key)) return false;
           seen.add(key);
 
           const guardianCells = pattern.ids
@@ -589,8 +576,9 @@ Object.assign(techniques, {
             extraDigits: [pattern.x, pattern.z],
             removals,
           });
-        }
-      }
+          return false;
+        },
+      );
     }
 
     return proofs;

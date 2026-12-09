@@ -39,13 +39,8 @@ Object.assign(techniques, {
 
   _collectAllALS: (board, pencils, minSize = 1, maxSize = 8) => {
     const uniqueALS = new Map();
-    const unitTypes = [
-      { name: "box", label: t("teks_unit_box") },
-      { name: "row", label: t("teks_unit_row") },
-      { name: "col", label: t("teks_unit_col") },
-    ];
 
-    for (const { name, label } of unitTypes) {
+    for (const { name, label } of techniques._unitTypes()) {
       for (let i = 0; i < 9; i++) {
         const unitCells = techniques._getUnitCells(name, i);
         const emptyCells = unitCells.filter(([r, c]) => board[r][c] === 0);

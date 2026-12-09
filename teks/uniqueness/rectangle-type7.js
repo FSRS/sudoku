@@ -32,18 +32,11 @@ Object.assign(techniques, {
     optionsOrFindAll = false,
     requestedFindAll = false,
   ) => {
-    const options =
-      optionsOrFindAll && typeof optionsOrFindAll === "object"
-        ? optionsOrFindAll
-        : {};
-    const findAll =
-      typeof optionsOrFindAll === "boolean"
-        ? optionsOrFindAll
-        : requestedFindAll;
-    const avoidable = options.avoidable === true;
-    const filledValues = avoidable
-      ? techniques._getAvoidableFilledValues(board)
-      : null;
+    const { findAll, avoidable, filledValues } = techniques._uniquenessOptions(
+      board,
+      optionsOrFindAll,
+      requestedFindAll,
+    );
     if (avoidable && !filledValues) return findAll ? [] : { change: false };
     const proofs = techniques._findUniqueRectangleType7(
       board,
@@ -146,16 +139,7 @@ Object.assign(techniques, {
         const leftId = left[0];
         const leftRow = Math.floor(leftId / 9);
         const leftColumn = leftId % 9;
-        const rightId = right.reduce((nearest, id) => {
-          if (nearest === null) return id;
-          const distance =
-            Math.abs(Math.floor(id / 9) - leftRow) +
-            Math.abs((id % 9) - leftColumn);
-          const nearestDistance =
-            Math.abs(Math.floor(nearest / 9) - leftRow) +
-            Math.abs((nearest % 9) - leftColumn);
-          return distance < nearestDistance ? id : nearest;
-        }, null);
+        const rightId = techniques._closestCells([leftId], right)[1];
         visualLinks.push({
           r1: leftRow,
           c1: leftColumn,
@@ -172,13 +156,7 @@ Object.assign(techniques, {
         highlight: { digit: null, state: 0 },
         cellColors,
         candidateColors,
-        candidateMarks: removals.map(({ r, c, num }) => ({
-          r,
-          c,
-          num,
-          marker: "slash",
-          color: 0,
-        })),
+        candidateMarks: techniques._slashMarks(removals),
         links: visualLinks,
       };
     };

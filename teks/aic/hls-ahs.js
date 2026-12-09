@@ -153,27 +153,12 @@
     return true;
   };
 
-  const ensureBasicNodes = (board, pencils, cache) => {
-    if (cache.AllNodes.length !== 0) return;
-    const candidateBitsets = techniques.buildCandidateBitsets(board, pencils);
-    const baseNodes =
-      techniques.generateBasicNodesFromBitsets(candidateBitsets);
-    baseNodes.forEach((n) => {
-      cache.NodeCache.set(nodeKey(n.cells, n.digits), n);
-      cache.AllNodes.push(n);
-    });
-  };
-
-  const sharedGetNode = (cache) => (cells, digits) => {
-    const dArr = Array.isArray(digits) ? digits : [digits];
-    const key = nodeKey(cells, dArr);
-    const found = cache.NodeCache.get(key);
-    if (found) return found;
-    const node = new AICNode(cells, dArr);
-    cache.NodeCache.set(key, node);
-    cache.AllNodes.push(node);
-    return node;
-  };
+  const sharedGetNode = (cache) => (cells, digits) =>
+    techniques._aicNode(
+      cache,
+      cells,
+      Array.isArray(digits) ? digits : [digits],
+    );
 
   // AHS enumeration: n digits (n >= 2) confined to n + 1 cells of a house,
   // none of them reducible to a smaller hidden or naked subset.
@@ -311,7 +296,7 @@
     if (cache.AhsGraph) return cache.AhsGraph;
 
     let t0 = now();
-    ensureBasicNodes(board, pencils, cache);
+    techniques._ensureBasicNodes(board, pencils);
     const nodeCache = cache.NodeCache;
     const ownCache = new Map();
     const ownNodes = [];
@@ -1817,7 +1802,9 @@
         const gateA = L > 1 && isHlsGate(path, 0, 1);
         const gateB = L > 1 && isHlsGate(path, L - 1, L - 2);
         const disjointFrom = (item, mate, gate) =>
-          gate && item.isHls && mate.isHls && !itemsOverlap(item, mate) ? 1 : 0;
+          gate && mate && item.isHls && mate.isHls && !itemsOverlap(item, mate)
+            ? 1
+            : 0;
         for (const a of options[0]) {
           const da = disjointFrom(a, mateA, gateA);
           for (const b of options[L - 1]) {
@@ -2105,47 +2092,11 @@
         }
       });
 
-      const candidateMarks = removals.map(({ r, c, num }) => ({
-        r,
-        c,
-        num,
-        marker: "slash",
-        color: 0,
-      }));
+      const candidateMarks = techniques._slashMarks(removals);
 
       const links = [];
-      const pickEnds = (u, v) => {
-        let best = null;
-        for (const a of u.cells) {
-          const ar = Math.floor(a / 9);
-          const ac = a % 9;
-          for (const da of u.digits) {
-            if (!(cand[a] & BIT(da))) continue;
-            for (const b of v.cells) {
-              const br = Math.floor(b / 9);
-              const bc = b % 9;
-              for (const db of v.digits) {
-                if (!(cand[b] & BIT(db))) continue;
-                const score =
-                  (Math.abs(ar - br) + Math.abs(ac - bc)) * 2 +
-                  (da === db ? 0 : 1);
-                if (!best || score < best.score) {
-                  best = {
-                    score,
-                    r1: ar,
-                    c1: ac,
-                    n1: da,
-                    r2: br,
-                    c2: bc,
-                    n2: db,
-                  };
-                }
-              }
-            }
-          }
-        }
-        return best;
-      };
+      const pickEnds = (u, v) =>
+        techniques._pickLinkEnds(u, v, (id, digit) => cand[id] & BIT(digit));
       const drawGroup = (item, idx) => {
         if (item.isHls || ahsGateItems.has(item)) return;
         const color = idx % 2 === 0 ? 5 : 4;
@@ -2235,43 +2186,7 @@
     let searched = false;
     for (let cycle = 0; cycle < maxCycle; cycle++) {
       t0 = now();
-      let anyExpansion = false;
-      for (const A of interestedNodes) {
-        const nextFrontier = [];
-        const bits = A.OrNandBits;
-        for (const B of A.OrFrontier) {
-          for (const C of B.NandNodes) {
-            const word = C.index >>> 5;
-            const mask = 1 << (C.index & 31);
-            if ((bits[word] & mask) === 0) {
-              bits[word] |= mask;
-              nextFrontier.push(C);
-              anyExpansion = true;
-            }
-          }
-        }
-        A.OrNandFrontier = nextFrontier;
-      }
-      for (const A of interestedNodes) {
-        const nextFrontier = [];
-        const bits = A.OrBits;
-        const orList = A.OrList;
-        for (const C of A.OrNandFrontier) {
-          const candidates = C.OrList;
-          for (let i = 0; i < candidates.length; i++) {
-            const D = candidates[i];
-            const word = D.index >>> 5;
-            const mask = 1 << (D.index & 31);
-            if ((bits[word] & mask) === 0) {
-              bits[word] |= mask;
-              orList.push(D);
-              nextFrontier.push(D);
-              anyExpansion = true;
-            }
-          }
-        }
-        A.OrFrontier = nextFrontier;
-      }
+      const anyExpansion = techniques._expandAicClosure(interestedNodes);
       tick("call.closure", t0);
       coverageLinks = 2 * (cycle + 1) + 1;
 

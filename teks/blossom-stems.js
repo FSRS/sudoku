@@ -56,10 +56,7 @@ Object.assign(techniques, {
       for (let unit = 0; unit < 27; unit++) {
         const houseName = unitLabel(unit);
         const eligibleCells = [];
-        for (let id = 0; id < 81; id++) {
-          const part = Math.floor(id / 27);
-          const bit = id % 27;
-          if ((UNIT_BITSETS[unit][part] & (1 << bit)) === 0) continue;
+        for (const id of UNIT_IDS[unit]) {
           const r = Math.floor(id / 9);
           const c = id % 9;
           if (board[r][c] === 0 && pencils[r][c].size > 0) {

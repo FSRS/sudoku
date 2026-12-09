@@ -287,6 +287,60 @@ Object.assign(techniques, {
     return units;
   },
 
+  _commonPeerIds: (ids) => {
+    const peers = [];
+    for (let part = 0; part < 3; part++) {
+      let m = 0x7ffffff;
+      for (const id of ids) m &= PEER[id * 3 + part];
+      const base = part * 27;
+      while (m) {
+        peers.push(base + lowest(m));
+        m &= m - 1;
+      }
+    }
+    return peers;
+  },
+
+  _housesOf: (id) => {
+    const r = Math.floor(id / 9);
+    const c = id % 9;
+    return [r, 9 + c, 18 + boxOf(r, c)];
+  },
+
+  _sharedHouses: (ids) => {
+    const houses = [];
+    if (ids.length === 0) return houses;
+    const r0 = Math.floor(ids[0] / 9);
+    const c0 = ids[0] % 9;
+    const b0 = boxOf(r0, c0);
+    let sameRow = true;
+    let sameCol = true;
+    let sameBox = true;
+    for (let i = 1; i < ids.length; i++) {
+      const r = Math.floor(ids[i] / 9);
+      const c = ids[i] % 9;
+      if (r !== r0) sameRow = false;
+      if (c !== c0) sameCol = false;
+      if (boxOf(r, c) !== b0) sameBox = false;
+    }
+    if (sameRow) houses.push(r0);
+    if (sameCol) houses.push(9 + c0);
+    if (sameBox) houses.push(18 + b0);
+    return houses;
+  },
+
+  _unitTypes: () => [
+    { name: "box", label: t("teks_unit_box") },
+    { name: "row", label: t("teks_unit_row") },
+    { name: "col", label: t("teks_unit_col") },
+  ],
+
+  _rowThenCol: (search, findAll) => {
+    if (findAll) return [...search(true), ...search(false)];
+    const rowResult = search(true);
+    return rowResult.change ? rowResult : search(false);
+  },
+
   combinations: function* (arr, size) {
     if (size > arr.length) return;
     const indices = Array.from({ length: size }, (_, i) => i);
@@ -446,22 +500,13 @@ Object.assign(techniques, {
       const r = Math.floor(cells[0] / 9);
       const c = cells[0] % 9;
       if (preferBox) {
-        const box = Math.floor(r / 3) * 3 + Math.floor(c / 3) + 1;
+        const box = boxOf(r, c) + 1;
         const point = (r % 3) * 3 + (c % 3) + 1;
         return `b${box}p${point}`;
       }
       return `r${r + 1}c${c + 1}`;
     }
-    const boxes = [
-      ...new Set(
-        cells.map(
-          (id) =>
-            Math.floor(Math.floor(id / 9) / 3) * 3 +
-            Math.floor((id % 9) / 3) +
-            1,
-        ),
-      ),
-    ];
+    const boxes = [...new Set(cells.map((id) => HOUSE_OF.box(id) + 1))];
     if (preferBox && boxes.length === 1) {
       const points = cells
         .map((id) => (Math.floor(id / 9) % 3) * 3 + ((id % 9) % 3) + 1)
@@ -731,5 +776,56 @@ Object.assign(techniques, {
     logic.deadly(ids, digits, pencils, undefined, values);
     for (const id of ids) logic.truth({ kind: "cell", cell: id });
     return logic;
+  },
+
+  _tlgDeadlyLogic: (cells, digits, pencils, removals, build = () => {}) => {
+    const logic = techniques._tlgDeadlyCells(cells, digits, pencils, removals);
+    build(logic);
+    return logic.logic();
+  },
+
+  _deadlyResultMaker:
+    (typeNames, digitsKey, digitsArgs, getVisualPlan) =>
+    (type, removals, detail, extraData, tlg) => {
+      const cells = _getUniqueRemovals(removals);
+      return {
+        change: true,
+        type: "remove",
+        cells,
+        hint: {
+          name: t(typeNames[type]),
+          mainInfo: t(digitsKey, ...digitsArgs),
+          detail,
+        },
+        visualPlan: getVisualPlan(type, cells, extraData),
+        ...(tlg && { tlg }),
+      };
+    },
+
+  _tlgNodeTools: (logic, pencils) => {
+    const candsOf = (node) => {
+      const cands = [];
+      for (const id of node.cells) {
+        for (const d of node.digits) {
+          if (pencils[Math.floor(id / 9)][id % 9].has(d)) cands.push([id, d]);
+        }
+      }
+      return cands;
+    };
+    const nandHas = (node, [id, d]) =>
+      (node.NandBitset[d - 1][CELL_PART[id]] & CELL_BIT[id]) !== 0;
+    const tie = (cand, node) =>
+      logic.connect([cand], candsOf(node), (other) => nandHas(node, other));
+    const weak = (p, q) =>
+      logic.connect(
+        candsOf(p),
+        candsOf(q),
+        (cand) => nandHas(p, cand) && nandHas(q, cand),
+      );
+    const reaches = (group, [id, d]) =>
+      d === group.cands[0][1] &&
+      !group.cellIds.includes(id) &&
+      group.cands.every(([other]) => SEES_MATRIX[id * 81 + other] === 1);
+    return { candsOf, nandHas, tie, weak, reaches };
   },
 });

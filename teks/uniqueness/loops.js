@@ -7,6 +7,8 @@ Object.assign(techniques, {
         coverable,
       );
     }
+    const maskFromSet = techniques._bits.maskFromSet;
+    const getHouses = techniques._housesOf;
     const bivalue_cells_by_pair = new Map();
 
     for (let r = 0; r < 9; r++) {
@@ -65,10 +67,7 @@ Object.assign(techniques, {
       const pairBits = (1 << (d1 - 1)) | (1 << (d2 - 1));
       const extraMask = new Uint16Array(81);
       for (const id of cell_list) {
-        let mask = 0;
-        for (const digit of pencils[Math.floor(id / 9)][id % 9]) {
-          mask |= 1 << (digit - 1);
-        }
+        const mask = maskFromSet(pencils[Math.floor(id / 9)][id % 9]);
         extraMask[id] = mask & ~pairBits;
       }
 
@@ -104,11 +103,6 @@ Object.assign(techniques, {
         let guardianParity = -1;
         const houseCounts = new Uint8Array(27);
         const houseParityMasks = new Uint8Array(27);
-        const getHouses = (id) => {
-          const r = Math.floor(id / 9);
-          const c = id % 9;
-          return [r, 9 + c, 18 + techniques._getBoxIndex(r, c)];
-        };
         for (const house of getHouses(start)) {
           houseCounts[house] = 1;
           houseParityMasks[house] = 1;
@@ -223,11 +217,8 @@ Object.assign(techniques, {
     const found = new Set();
     const maxLoopLength = 18;
     const maxResults = 1023;
-    const getHouses = (id) => {
-      const r = Math.floor(id / 9);
-      const c = id % 9;
-      return [r, 9 + c, 18 + techniques._getBoxIndex(r, c)];
-    };
+    const maskFromSet = techniques._bits.maskFromSet;
+    const getHouses = techniques._housesOf;
 
     for (let d1 = 1; d1 <= 8; d1++) {
       for (let d2 = d1 + 1; d2 <= 9; d2++) {
@@ -272,10 +263,7 @@ Object.assign(techniques, {
         const pairBits = (1 << (d1 - 1)) | (1 << (d2 - 1));
         const extraMask = new Uint16Array(81);
         for (const id of guardians) {
-          let mask = 0;
-          for (const digit of pencils[Math.floor(id / 9)][id % 9]) {
-            mask |= 1 << (digit - 1);
-          }
+          const mask = maskFromSet(pencils[Math.floor(id / 9)][id % 9]);
           extraMask[id] = mask & ~pairBits;
         }
 
@@ -842,18 +830,11 @@ Object.assign(techniques, {
     optionsOrFindAll = false,
     requestedFindAll = false,
   ) => {
-    const options =
-      optionsOrFindAll && typeof optionsOrFindAll === "object"
-        ? optionsOrFindAll
-        : {};
-    const findAll =
-      typeof optionsOrFindAll === "boolean"
-        ? optionsOrFindAll
-        : requestedFindAll;
-    const avoidable = options.avoidable === true;
-    const filledValues = avoidable
-      ? techniques._getAvoidableFilledValues(board)
-      : null;
+    const { findAll, avoidable, filledValues } = techniques._uniquenessOptions(
+      board,
+      optionsOrFindAll,
+      requestedFindAll,
+    );
     const results = [];
     if (avoidable && !filledValues)
       return findAll ? results : { change: false };
@@ -902,16 +883,25 @@ Object.assign(techniques, {
       return plan;
     };
 
-    const getULTlg = (cells, digits, removals, build = () => {}) => {
-      const logic = techniques._tlgDeadlyCells(
-        cells,
-        digits,
-        pencils,
-        removals,
-      );
-      build(logic);
-      return logic.logic();
-    };
+    const getULTlg = (cells, digits, removals, build) =>
+      techniques._tlgDeadlyLogic(cells, digits, pencils, removals, build);
+
+    const typeNames = avoidable
+      ? {
+          1: "teks_AUL_type_1",
+          2: "teks_AUL_type_2",
+          3: "teks_AUL_type_3",
+          5: "teks_AUL_type_5",
+        }
+      : {
+          1: "teks_UL_type_1",
+          2: "teks_UL_type_2",
+          3: "teks_UL_type_3",
+          4: "teks_UL_type_4",
+          5: "teks_UL_type_5",
+          6: "teks_UL_type_6",
+        };
+    const digitsKey = avoidable ? "teks_AUL_digits" : "teks_UL_digits";
 
     for (const ul of loops) {
       const { cells, digits, placedCells = [] } = ul;
@@ -930,6 +920,13 @@ Object.assign(techniques, {
       );
 
       const baseDigitsStr = `${d1}${d2}`;
+      const makeResult = techniques._deadlyResultMaker(
+        typeNames,
+        digitsKey,
+        [baseDigitsStr],
+        (type, removals, extraData) =>
+          getULVisualPlan(type, cells, digits, removals, extraData),
+      );
       let detailPrefixCache = null;
       const getDetailPrefix = () => {
         if (detailPrefixCache === null) {
@@ -956,26 +953,13 @@ Object.assign(techniques, {
         if (pencils[r][c].has(d1)) removals.push({ r, c, num: d1 });
         if (pencils[r][c].has(d2)) removals.push({ r, c, num: d2 });
         if (removals.length > 0) {
-          const resultObj = {
-            change: true,
-            type: "remove",
-            cells: _getUniqueRemovals(removals),
-            hint: {
-              name: t(avoidable ? "teks_AUL_type_1" : "teks_UL_type_1"),
-              mainInfo: t(
-                avoidable ? "teks_AUL_digits" : "teks_UL_digits",
-                baseDigitsStr,
-              ),
-              detail: getDetailPrefix(),
-            },
-            visualPlan: getULVisualPlan(
-              1,
-              cells,
-              digits,
-              _getUniqueRemovals(removals),
-            ),
-            tlg: getULTlg(cells, digits, removals),
-          };
+          const resultObj = makeResult(
+            1,
+            removals,
+            getDetailPrefix(),
+            undefined,
+            getULTlg(cells, digits, removals),
+          );
           if (!findAll) return resultObj;
           results.push(resultObj);
           continue;
@@ -1001,15 +985,8 @@ Object.assign(techniques, {
           }
         }
         if (isCommonGuardian) {
-          const [firstR, firstC] = extra_cells[0];
           const guardiansShareHouse =
-            extra_cells.every(([r]) => r === firstR) ||
-            extra_cells.every(([, c]) => c === firstC) ||
-            extra_cells.every(
-              ([r, c]) =>
-                techniques._getBoxIndex(r, c) ===
-                techniques._getBoxIndex(firstR, firstC),
-            );
+            techniques._getCommonUnits(extra_cells).length > 0;
           const peers = techniques._findCommonPeers(
             extra_cells,
             cells,
@@ -1022,27 +999,12 @@ Object.assign(techniques, {
             }
           }
           if (removals.length > 0) {
-            const resultObj = {
-              change: true,
-              type: "remove",
-              cells: _getUniqueRemovals(removals),
-              hint: {
-                name: guardiansShareHouse
-                  ? t(avoidable ? "teks_AUL_type_2" : "teks_UL_type_2")
-                  : t(avoidable ? "teks_AUL_type_5" : "teks_UL_type_5"),
-                mainInfo: t(
-                  avoidable ? "teks_AUL_digits" : "teks_UL_digits",
-                  baseDigitsStr,
-                ),
-                detail: getDetailPrefix(),
-              },
-              visualPlan: getULVisualPlan(
-                guardiansShareHouse ? 2 : 5,
-                cells,
-                digits,
-                _getUniqueRemovals(removals),
-              ),
-              tlg: getULTlg(cells, digits, removals, (logic) => {
+            const resultObj = makeResult(
+              guardiansShareHouse ? 2 : 5,
+              removals,
+              getDetailPrefix(),
+              undefined,
+              getULTlg(cells, digits, removals, (logic) => {
                 const guards = extra_cells.map(([r, c]) => [
                   r * 9 + c,
                   common_extra_cand,
@@ -1051,7 +1013,7 @@ Object.assign(techniques, {
                   logic.connect([[r * 9 + c, num]], guards);
                 }
               }),
-            };
+            );
             if (!findAll) return resultObj;
             results.push(resultObj);
             continue;
@@ -1065,28 +1027,7 @@ Object.assign(techniques, {
         const [e2r, e2c] = extra_cells[1];
 
         // --- Type 3 (Loop + Naked Subset) ---
-        const sharedUnits = [];
-        if (e1r === e2r)
-          sharedUnits.push({
-            type: "row",
-            idx: e1r,
-            cells: techniques._getUnitCells("row", e1r),
-          });
-        if (e1c === e2c)
-          sharedUnits.push({
-            type: "col",
-            idx: e1c,
-            cells: techniques._getUnitCells("col", e1c),
-          });
-        const bIdx1 = techniques._getBoxIndex(e1r, e1c);
-        const bIdx2 = techniques._getBoxIndex(e2r, e2c);
-        if (bIdx1 === bIdx2) {
-          sharedUnits.push({
-            type: "box",
-            idx: bIdx1,
-            cells: techniques._getUnitCells("box", bIdx1),
-          });
-        }
+        const sharedUnits = techniques._getCommonUnits(extra_cells);
 
         if (sharedUnits.length > 0) {
           const virtual_cands = new Set();
@@ -1094,75 +1035,29 @@ Object.assign(techniques, {
             if (!d_set.has(cand)) virtual_cands.add(cand);
           });
 
-          const processUnit = (unitCellsRaw) => {
-            const ulCellsSet = new Set(cells.map(JSON.stringify));
-            const unitCells = unitCellsRaw.filter(
-              ([r, c]) =>
-                !ulCellsSet.has(JSON.stringify([r, c])) && board[r][c] === 0,
-            );
-            if (unitCells.length < 1) return null;
-
-            for (let k = 1; k < unitCells.length; k++) {
-              for (const chosen of techniques.combinations(unitCells, k)) {
-                const union = new Set(virtual_cands);
-                chosen.forEach(([r, c]) =>
-                  pencils[r][c].forEach((p) => union.add(p)),
-                );
-
-                if (union.size === k + 1) {
-                  const local_removals = [];
-                  const chosenSet = new Set(chosen.map(JSON.stringify));
-                  for (const [r, c] of unitCells) {
-                    if (chosenSet.has(JSON.stringify([r, c]))) continue;
-                    for (const d of union) {
-                      if (pencils[r][c].has(d))
-                        local_removals.push({ r, c, num: d });
-                    }
-                  }
-                  if (local_removals.length > 0)
-                    return { removals: local_removals, chosen, union };
-                }
-              }
-            }
-            return null;
-          };
-
           for (const unit of sharedUnits) {
-            const res = processUnit(unit.cells);
+            const res = techniques._findVirtualSubset(
+              unit.cells,
+              cells,
+              virtual_cands,
+              board,
+              pencils,
+            );
             if (res) {
               const subsetStr =
                 unit.type === "box"
                   ? formatBP(res.chosen, unit.idx)
                   : formatRC(res.chosen);
-              const resultObj = {
-                change: true,
-                type: "remove",
-                cells: _getUniqueRemovals(res.removals),
-                hint: {
-                  name: t(avoidable ? "teks_AUL_type_3" : "teks_UL_type_3"),
-                  mainInfo: t(
-                    avoidable ? "teks_AUL_digits" : "teks_UL_digits",
-                    baseDigitsStr,
-                  ),
-                  detail: t(
-                    avoidable
-                      ? "teks_UL_subset_cells"
-                      : "teks_EUR_subset_cells",
-                    getDetailPrefix(),
-                    subsetStr,
-                  ),
-                },
-                visualPlan: getULVisualPlan(
-                  3,
-                  cells,
-                  digits,
-                  _getUniqueRemovals(res.removals),
-                  {
-                    subsetCells: res.chosen,
-                    subsetCands: res.union,
-                  },
+              const resultObj = makeResult(
+                3,
+                res.removals,
+                t(
+                  avoidable ? "teks_UL_subset_cells" : "teks_EUR_subset_cells",
+                  getDetailPrefix(),
+                  subsetStr,
                 ),
-                tlg: getULTlg(cells, digits, res.removals, (logic) => {
+                { subsetCells: res.chosen, subsetCands: res.union },
+                getULTlg(cells, digits, res.removals, (logic) => {
                   for (const [r, c] of res.chosen) {
                     logic.truth({ kind: "cell", cell: r * 9 + c });
                   }
@@ -1170,7 +1065,7 @@ Object.assign(techniques, {
                     logic.linkSet({ kind: unit.type, index: unit.idx, digit });
                   }
                 }),
-              };
+              );
               if (!findAll) return resultObj;
               results.push(resultObj);
               continue;
@@ -1181,47 +1076,20 @@ Object.assign(techniques, {
         // --- Type 4 ---
         // Avoidable loops intentionally do not define Type 4.
         if (!avoidable && techniques._sees([e1r, e1c], [e2r, e2c])) {
-          let unitType, unitIndex, loc1, loc2;
-          if (e1r === e2r) {
-            unitType = "row";
-            unitIndex = e1r;
-            loc1 = e1c;
-            loc2 = e2c;
-          } else if (e1c === e2c) {
-            unitType = "col";
-            unitIndex = e1c;
-            loc1 = e1r;
-            loc2 = e2r;
-          } else {
-            unitType = "box";
-            unitIndex = techniques._getBoxIndex(e1r, e1c);
-          }
+          const {
+            type: unitType,
+            idx: unitIndex,
+            cells: unitCells,
+          } = sharedUnits[0];
 
           for (const d of digits) {
             const other_d = d === d1 ? d2 : d1;
-            let is_strong_link = false;
-            if (unitType !== "box") {
-              is_strong_link = techniques._isStrongLink(
-                pencils,
-                d,
-                unitType,
-                unitIndex,
-                loc1,
-                loc2,
-              );
-            } else {
-              const boxCells = techniques._getUnitCells("box", unitIndex);
-              const candLocs = boxCells.filter(([r, c]) =>
-                pencils[r][c].has(d),
-              );
-              if (
-                candLocs.length === 2 &&
-                candLocs.some(([r, c]) => r === e1r && c === e1c) &&
-                candLocs.some(([r, c]) => r === e2r && c === e2c)
-              ) {
-                is_strong_link = true;
-              }
-            }
+            const is_strong_link = techniques._isConjugatePair(
+              pencils,
+              d,
+              unitCells,
+              extra_cells,
+            );
             if (is_strong_link) {
               if (pencils[e1r][e1c].has(other_d))
                 removals.push({ r: e1r, c: e1c, num: other_d });
@@ -1232,35 +1100,20 @@ Object.assign(techniques, {
                   [e1r, e1c],
                   [e2r, e2c],
                 ]);
-                const resultObj = {
-                  change: true,
-                  type: "remove",
-                  cells: _getUniqueRemovals(removals),
-                  hint: {
-                    name: t("teks_UL_type_4"),
-                    mainInfo: t("teks_UL_digits", baseDigitsStr),
-                    detail: t(
-                      "teks_EUR_type_4_restricted_base_detail",
-                      getDetailPrefix(),
-                      d,
-                      restrictedCellsStr,
-                    ),
-                  },
-                  visualPlan: getULVisualPlan(
-                    4,
-                    cells,
-                    digits,
-                    _getUniqueRemovals(removals),
-                    {
-                      restrictedDigit: d,
-                      e1: [e1r, e1c],
-                      e2: [e2r, e2c],
-                    },
+                const resultObj = makeResult(
+                  4,
+                  removals,
+                  t(
+                    "teks_EUR_type_4_restricted_base_detail",
+                    getDetailPrefix(),
+                    d,
+                    restrictedCellsStr,
                   ),
-                  tlg: getULTlg(cells, digits, removals, (logic) =>
+                  { restrictedDigit: d, e1: [e1r, e1c], e2: [e2r, e2c] },
+                  getULTlg(cells, digits, removals, (logic) =>
                     logic.truth({ kind: unitType, index: unitIndex, digit: d }),
                   ),
-                };
+                );
                 if (!findAll) return resultObj;
                 results.push(resultObj);
                 continue;
@@ -1324,29 +1177,21 @@ Object.assign(techniques, {
               .map(([r, c]) => ({ r, c, num: u }));
             if (type6Removals.length === 0) continue;
 
-            const uniqueRemovals = _getUniqueRemovals(type6Removals);
-            const resultObj = {
-              change: true,
-              type: "remove",
-              cells: uniqueRemovals,
-              hint: {
-                name: t("teks_UL_type_6"),
-                mainInfo: t("teks_UL_digits", baseDigitsStr),
-                detail: t(
-                  "teks_UL_type_6_guardian_elimination_detail",
-                  getDetailPrefix(),
-                  u,
-                ),
-              },
-              visualPlan: getULVisualPlan(6, cells, digits, uniqueRemovals, {
-                restrictedDigit: u,
-              }),
-              tlg: getULTlg(cells, digits, type6Removals, (logic) => {
+            const resultObj = makeResult(
+              6,
+              type6Removals,
+              t(
+                "teks_UL_type_6_guardian_elimination_detail",
+                getDetailPrefix(),
+                u,
+              ),
+              { restrictedDigit: u },
+              getULTlg(cells, digits, type6Removals, (logic) => {
                 for (const { type, index } of loopHouses.values()) {
                   logic.truth({ kind: type, index, digit: u });
                 }
               }),
-            };
+            );
             if (!findAll) return resultObj;
             results.push(resultObj);
           }

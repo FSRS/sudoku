@@ -111,13 +111,7 @@ Object.assign(techniques, {
               highlight: { digit: null, state: 2 },
               cellColors: [{ r: r_plus1, c: c_plus1, color: 7 }],
               candidateColors: [{ r: r_plus1, c: c_plus1, num, color: 3 }],
-              candidateMarks: removals.map(({ r, c, num: removalNum }) => ({
-                r,
-                c,
-                num: removalNum,
-                marker: "slash",
-                color: 0,
-              })),
+              candidateMarks: techniques._slashMarks(removals),
             },
             tlg: logic.logic(),
           };
@@ -155,14 +149,13 @@ Object.assign(techniques, {
       return null;
     }
 
-    const boxOf = techniques._getBoxIndex;
-    const housesOf = (r, c) => [r, 9 + c, 18 + boxOf(r, c)];
+    const housesOf = techniques._housesOf;
 
     // Choose a two-candidate BUG floor for every multi-value cell.
     const houseCounts = Array.from({ length: 10 }, () => new Uint8Array(27));
     for (const cell of bivalueCells) {
       for (const num of cell.digits) {
-        for (const house of housesOf(cell.r, cell.c)) {
+        for (const house of housesOf(cell.r * 9 + cell.c)) {
           if (++houseCounts[num][house] > 2) return null;
         }
       }
@@ -172,7 +165,7 @@ Object.assign(techniques, {
     const chooseFloor = (index) => {
       if (index === multivalueCells.length) return true;
       const cell = multivalueCells[index];
-      const houses = housesOf(cell.r, cell.c);
+      const houses = housesOf(cell.r * 9 + cell.c);
       for (let i = 0; i < cell.digits.length - 1; i++) {
         for (let j = i + 1; j < cell.digits.length; j++) {
           const pair = [cell.digits[i], cell.digits[j]];
@@ -241,7 +234,6 @@ Object.assign(techniques, {
     const { emptyCells, trueCandidates } = floor;
 
     const boxOf = techniques._getBoxIndex;
-    const housesOf = (r, c) => [r, 9 + c, 18 + boxOf(r, c)];
     const sameCell = (a, b) => a.r === b.r && a.c === b.c;
     const sees = (a, b) =>
       a.r === b.r || a.c === b.c || boxOf(a.r, a.c) === boxOf(b.r, b.c);
@@ -330,13 +322,7 @@ Object.assign(techniques, {
               ]
             : []),
         ],
-        candidateMarks: removals.map(({ r, c, num }) => ({
-          r,
-          c,
-          num,
-          marker: "slash",
-          color: 0,
-        })),
+        candidateMarks: techniques._slashMarks(removals),
         links: conjugate
           ? [
               {
@@ -450,12 +436,8 @@ Object.assign(techniques, {
       if (result) return result;
     }
 
-    const sharedHouses = (cells) => {
-      if (cells.length === 0) return [];
-      return housesOf(cells[0].r, cells[0].c).filter((house) =>
-        cells.every((cell) => housesOf(cell.r, cell.c).includes(house)),
-      );
-    };
+    const sharedHouses = (cells) =>
+      techniques._sharedHouses(cells.map(({ r, c }) => r * 9 + c));
 
     // Type 3.
     const trueDigits = new Set(

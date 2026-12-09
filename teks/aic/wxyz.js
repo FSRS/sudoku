@@ -5,8 +5,6 @@
       UNITS.push({ type, cells: UNIT_IDS[UNIT_OFFSET[type] + i] });
     }
   }
-  const boxOf = (id) =>
-    Math.floor(Math.floor(id / 9) / 3) * 3 + Math.floor((id % 9) / 3);
 
   const collectThreeCellAls = (cellMask) => {
     const popcount = techniques._bits.popcount;
@@ -31,8 +29,8 @@
             if (popcount(ma | mc) === 2 || popcount(mb | mc) === 2) continue;
             if (
               unit.type !== "box" &&
-              boxOf(a) === boxOf(b) &&
-              boxOf(b) === boxOf(c)
+              HOUSE_OF.box(a) === HOUSE_OF.box(b) &&
+              HOUSE_OF.box(b) === HOUSE_OF.box(c)
             ) {
               continue;
             }
@@ -187,7 +185,7 @@
     const results = [];
     const name = t("teks_WXYZ_Wing");
     const getLoc = techniques._formatAicLocation;
-    const toRC = (id) => [Math.floor(id / 9), id % 9];
+    const toRC = techniques._idToCell;
     const holders = (als, d) => {
       const list = [];
       for (const id of als.cells) if (cellMask[id] & (1 << d)) list.push(id);
@@ -226,13 +224,7 @@
         const [r, c] = toRC(id);
         return { r, c, color: 6, mode: "add" };
       });
-      const candidateMarks = removals.map(({ r, c, num }) => ({
-        r,
-        c,
-        num,
-        marker: "slash",
-        color: 0,
-      }));
+      const candidateMarks = techniques._slashMarks(removals);
 
       const tlg = techniques._tlgBuilder(removals);
       const alsCands = (d) => holders(als, d).map((id) => [id, d]);
@@ -254,24 +246,8 @@
       }
 
       const links = [];
-      const closestCells = (nodeA, nodeB) => {
-        let minD = Infinity;
-        let bestA = nodeA.cells[0];
-        let bestB = nodeB.cells[0];
-        for (const p of nodeA.cells) {
-          const [ar, ac] = toRC(p);
-          for (const q of nodeB.cells) {
-            const [br, bc] = toRC(q);
-            const distance = Math.abs(ar - br) + Math.abs(ac - bc);
-            if (distance < minD) {
-              minD = distance;
-              bestA = p;
-              bestB = q;
-            }
-          }
-        }
-        return [toRC(bestA), toRC(bestB)];
-      };
+      const closestCells = (nodeA, nodeB) =>
+        techniques._closestCells(nodeA.cells, nodeB.cells).map(toRC);
       const drawGroup = (node, idx) => {
         if (node.cells.length < 2) return;
         const color = idx % 2 === 0 ? 5 : 4;

@@ -54,6 +54,76 @@ Object.assign(techniques, {
   _applyResultVisuals: (result) =>
     techniques._applyVisualPlan(result?.visualPlan),
 
+  _slashMarks: (removals) =>
+    removals.map(({ r, c, num }) => ({ r, c, num, marker: "slash", color: 0 })),
+
+  _circleMarks: (cands, color) =>
+    cands.map(([id, num]) => ({
+      r: Math.floor(id / 9),
+      c: id % 9,
+      num,
+      marker: "circle",
+      color,
+    })),
+
+  _fishCircleMarks: (fish, color, pencils) =>
+    techniques._circleMarks(
+      fish.allCells
+        .filter((id) => pencils[Math.floor(id / 9)][id % 9].has(fish.d))
+        .map((id) => [id, fish.d]),
+      color,
+    ),
+
+  _closestCells: (cellsA, cellsB) => {
+    let pair = [cellsA[0], cellsB[0]];
+    let minimum = Infinity;
+    for (const a of cellsA) {
+      for (const b of cellsB) {
+        const distance =
+          Math.abs(Math.floor(a / 9) - Math.floor(b / 9)) +
+          Math.abs((a % 9) - (b % 9));
+        if (distance < minimum) {
+          minimum = distance;
+          pair = [a, b];
+        }
+      }
+    }
+    return pair;
+  },
+
+  // Nearest cells first, then the same digit.
+  _pickLinkEnds: (nodeA, nodeB, hasCandidate) => {
+    let best = null;
+    for (const a of nodeA.cells) {
+      const ar = Math.floor(a / 9);
+      const ac = a % 9;
+      for (const da of nodeA.digits) {
+        if (!hasCandidate(a, da)) continue;
+        for (const b of nodeB.cells) {
+          const br = Math.floor(b / 9);
+          const bc = b % 9;
+          for (const db of nodeB.digits) {
+            if (!hasCandidate(b, db)) continue;
+            const score =
+              (Math.abs(ar - br) + Math.abs(ac - bc)) * 2 + (da === db ? 0 : 1);
+            if (!best || score < best.score) {
+              best = {
+                score,
+                r1: ar,
+                c1: ac,
+                n1: da,
+                r2: br,
+                c2: bc,
+                n2: db,
+              };
+            }
+          }
+        }
+      }
+    }
+    return best;
+  },
+
   _buildSingleDigitChainVisualPlan: (
     digit,
     nodes,
@@ -78,24 +148,7 @@ Object.assign(techniques, {
       }
     };
 
-    const closestCells = (left, right) => {
-      let minimum = Infinity;
-      let bestLeft = left.cells[0];
-      let bestRight = right.cells[0];
-      for (const leftCell of left.cells) {
-        for (const rightCell of right.cells) {
-          const distance =
-            Math.abs(leftCell[0] - rightCell[0]) +
-            Math.abs(leftCell[1] - rightCell[1]);
-          if (distance < minimum) {
-            minimum = distance;
-            bestLeft = leftCell;
-            bestRight = rightCell;
-          }
-        }
-      }
-      return [bestLeft, bestRight];
-    };
+    const toId = ([r, c]) => r * 9 + c;
 
     for (let i = 0; i < nodes.length - 1; i++) {
       const left = nodes[i];
@@ -103,7 +156,9 @@ Object.assign(techniques, {
       if (i === 0) drawGroup(left, 0);
       drawGroup(right, i + 1);
       const [from, to] = grouped
-        ? closestCells(left, right)
+        ? techniques
+            ._closestCells(left.cells.map(toId), right.cells.map(toId))
+            .map(techniques._idToCell)
         : [left.cells[0], right.cells[0]];
       links.push({
         r1: from[0],
@@ -127,13 +182,7 @@ Object.assign(techniques, {
           color: index % 2 === 0 ? 5 : 4,
         })),
       ),
-      candidateMarks: removals.map(({ r, c, num }) => ({
-        r,
-        c,
-        num,
-        marker: "slash",
-        color: 0,
-      })),
+      candidateMarks: techniques._slashMarks(removals),
       links,
     };
   },
@@ -189,13 +238,7 @@ Object.assign(techniques, {
       },
       cellColors,
       candidateColors,
-      candidateMarks: removals.map(({ r, c, num }) => ({
-        r,
-        c,
-        num,
-        marker: "slash",
-        color: 0,
-      })),
+      candidateMarks: techniques._slashMarks(removals),
       links,
     };
   },

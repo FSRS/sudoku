@@ -507,21 +507,6 @@ Object.assign(techniques, {
     const digitOf = (cand) => (cand % 9) + 1;
     const rc = (cand) => [(cellOf(cand) / 9) | 0, cellOf(cand) % 9];
     const loc = (cand) => techniques._formatCellsRC([rc(cand)]);
-    const unitIds = (v) => {
-      const ids = [];
-      for (let id = 0; id < 81; id++) {
-        const r = (id / 9) | 0;
-        const c = id % 9;
-        const index =
-          v.kind === "row"
-            ? r
-            : v.kind === "col"
-              ? c
-              : ((r / 3) | 0) * 3 + ((c / 3) | 0);
-        if (index === v.index) ids.push(id);
-      }
-      return ids;
-    };
     const members = (v) => {
       const out = [];
       if (v.kind === "cell") {
@@ -530,7 +515,7 @@ Object.assign(techniques, {
         }
         return out;
       }
-      for (const id of unitIds(v)) {
+      for (const id of UNIT_IDS[UNIT_OFFSET[v.kind] + v.index]) {
         if ((cand0[id] >> (v.digit - 1)) & 1) out.push(id * 9 + v.digit - 1);
       }
       return out;
@@ -544,7 +529,7 @@ Object.assign(techniques, {
         { kind: "cell", cell: id },
         { kind: "row", index: r, digit },
         { kind: "col", index: c, digit },
-        { kind: "box", index: ((r / 3) | 0) * 3 + ((c / 3) | 0), digit },
+        { kind: "box", index: boxOf(r, c), digit },
       ];
     };
     const setKey = techniques._tlgSetKey;

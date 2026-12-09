@@ -25,64 +25,6 @@ Object.assign(techniques, {
     return { masks, meets, meetsTwice };
   })(),
 
-  _buildTrivalueOddagonVisualPlan: (
-    loop,
-    guardianIds,
-    baseDigits,
-    removals,
-    pencils,
-    subsetCells = [],
-  ) => ({
-    highlight: { digit: null, state: 0 },
-    cellColors: [
-      ...loop.map((id) => ({
-        r: Math.floor(id / 9),
-        c: id % 9,
-        color: 7,
-        mode: "add",
-      })),
-      ...subsetCells.map((id) => ({
-        r: Math.floor(id / 9),
-        c: id % 9,
-        color: 6,
-        mode: "add",
-      })),
-    ],
-    candidateColors: [
-      ...loop.flatMap((id) => {
-        const r = Math.floor(id / 9);
-        const c = id % 9;
-        return baseDigits
-          .filter((num) => pencils[r][c].has(num))
-          .map((num) => ({ r, c, num, color: 7 }));
-      }),
-      ...guardianIds.flatMap((id) => {
-        const r = Math.floor(id / 9);
-        const c = id % 9;
-        return [...pencils[r][c]]
-          .filter((num) => !baseDigits.includes(num))
-          .map((num) => ({ r, c, num, color: 3 }));
-      }),
-      ...subsetCells.flatMap((id) => {
-        const r = Math.floor(id / 9);
-        const c = id % 9;
-        return [...pencils[r][c]].map((num) => ({
-          r,
-          c,
-          num,
-          color: 4,
-        }));
-      }),
-    ],
-    candidateMarks: removals.map(({ r, c, num }) => ({
-      r,
-      c,
-      num,
-      marker: "slash",
-      color: 0,
-    })),
-  }),
-
   trivalueOddagon: (board, pencils, findAll = false) => {
     const results = [];
     const popcount = techniques._bits.popcount;
@@ -94,32 +36,7 @@ Object.assign(techniques, {
     } = techniques._trivalueOddagonTriplets;
     let xzAlses = null;
 
-    const getHouses = (id) => {
-      const r = Math.floor(id / 9);
-      const c = id % 9;
-      return [r, 9 + c, 18 + techniques._getBoxIndex(r, c)];
-    };
-    const housesMap = Array.from({ length: 27 }, () => []);
-    for (let id = 0; id < 81; id++) {
-      for (const house of getHouses(id)) housesMap[house].push(id);
-    }
-    const getSharedHouses = (ids) => {
-      if (ids.length === 0) return [];
-      const shared = new Set(getHouses(ids[0]));
-      for (const id of ids.slice(1)) {
-        const houses = new Set(getHouses(id));
-        for (const house of shared) {
-          if (!houses.has(house)) shared.delete(house);
-        }
-      }
-      return [...shared];
-    };
-    const getCommonPeers = (ids) => {
-      if (ids.length === 0) return 0n;
-      let peers = PEER_MAP[ids[0]];
-      for (const id of ids.slice(1)) peers &= PEER_MAP[id];
-      return peers;
-    };
+    const getSharedHouses = techniques._sharedHouses;
 
     const cellMasks = new Array(81).fill(0);
     const allCellMasks = new Array(81).fill(0);
@@ -175,18 +92,8 @@ Object.assign(techniques, {
     };
 
     const loopPath = (cells) => {
-      const sharedHouse = (left, right) => {
-        const lr = Math.floor(left / 9);
-        const lc = left % 9;
-        const rr = Math.floor(right / 9);
-        const rc = right % 9;
-        if (lr === rr) return lr;
-        if (lc === rc) return 9 + lc;
-
-        const lb = Math.floor(lr / 3) * 3 + Math.floor(lc / 3);
-        const rb = Math.floor(rr / 3) * 3 + Math.floor(rc / 3);
-        return lb === rb ? 18 + lb : -1;
-      };
+      const sharedHouse = (left, right) =>
+        getSharedHouses([left, right])[0] ?? -1;
 
       const ordered = [...cells].sort((a, b) => a - b);
       const path = [ordered[0]];
@@ -266,16 +173,11 @@ Object.assign(techniques, {
         // Type 5: every guardian is the same digit.
         if (singleDigit && guardianIds.length >= 3) {
           const [guardianDigit] = techniques._bits.maskToDigits(guardianMask);
-          const commonPeers = getCommonPeers(guardianIds);
           const elimCells = [];
-          for (let id = 0; id < 81; id++) {
+          for (const id of techniques._commonPeerIds(guardianIds)) {
             const r = Math.floor(id / 9);
             const c = id % 9;
-            if (
-              (commonPeers & (1n << BigInt(id))) !== 0n &&
-              board[r][c] === 0 &&
-              pencils[r][c].has(guardianDigit)
-            ) {
+            if (board[r][c] === 0 && pencils[r][c].has(guardianDigit)) {
               elimCells.push({ r, c, num: guardianDigit });
             }
           }
@@ -295,7 +197,7 @@ Object.assign(techniques, {
                   guardiansStr,
                 ),
               },
-              visualPlan: techniques._buildTrivalueOddagonVisualPlan(
+              visualPlan: techniques._buildOddagonVisualPlan(
                 cells,
                 guardianIds,
                 baseDigits,
@@ -310,7 +212,7 @@ Object.assign(techniques, {
         // Type 3: the guardian union is a virtual cell that reduces an ALS in
         // their shared house to a naked set.
         for (const house of sharedHouses) {
-          const otherCells = housesMap[house].filter((id) => {
+          const otherCells = UNIT_IDS[house].filter((id) => {
             const r = Math.floor(id / 9);
             const c = id % 9;
             return board[r][c] === 0 && !cells.includes(id);
@@ -334,7 +236,7 @@ Object.assign(techniques, {
               }
 
               const elimCells = [];
-              for (const id of housesMap[house]) {
+              for (const id of UNIT_IDS[house]) {
                 if (cells.includes(id) || combo.includes(id)) {
                   continue;
                 }
@@ -367,7 +269,7 @@ Object.assign(techniques, {
                     subsetStr,
                   ),
                 },
-                visualPlan: techniques._buildTrivalueOddagonVisualPlan(
+                visualPlan: techniques._buildOddagonVisualPlan(
                   cells,
                   guardianIds,
                   baseDigits,
@@ -530,19 +432,7 @@ Object.assign(techniques, {
               rightDigit,
               style,
             ) => {
-              let closest = [leftIds[0], rightIds[0]];
-              let closestDistance = Infinity;
-              for (const left of leftIds) {
-                for (const right of rightIds) {
-                  const distance =
-                    Math.abs(Math.floor(left / 9) - Math.floor(right / 9)) +
-                    Math.abs((left % 9) - (right % 9));
-                  if (distance < closestDistance) {
-                    closestDistance = distance;
-                    closest = [left, right];
-                  }
-                }
-              }
+              const closest = techniques._closestCells(leftIds, rightIds);
               links.push({
                 r1: Math.floor(closest[0] / 9),
                 c1: closest[0] % 9,
@@ -600,13 +490,7 @@ Object.assign(techniques, {
                 highlight: { digit: null, state: 0 },
                 cellColors,
                 candidateColors,
-                candidateMarks: elimCells.map(({ r, c, num }) => ({
-                  r,
-                  c,
-                  num,
-                  marker: "slash",
-                  color: 0,
-                })),
+                candidateMarks: techniques._slashMarks(elimCells),
                 links,
               },
             };
@@ -792,59 +676,34 @@ Object.assign(techniques, {
     return techniques._tobGeometry;
   },
 
-  _tobPop: (m) => {
-    let n = 0;
-    while (m) {
-      m &= m - 1;
-      n++;
-    }
-    return n;
-  },
-
-  _tobDigits: (m) => {
-    const out = [];
-    for (let d = 1; d <= 9; d++) if (m & (1 << (d - 1))) out.push(d);
-    return out;
-  },
-
   _tobCands: (id, mask) =>
-    techniques._tobDigits(mask).map((d) => id * 9 + d - 1),
+    techniques._bits.maskToDigits(mask).map((d) => id * 9 + d - 1),
 
   _tobCommonPeerCands: (ids, digitMask, P) => {
-    const parts = [0x7ffffff, 0x7ffffff, 0x7ffffff];
-    for (const id of ids)
-      for (let part = 0; part < 3; part++) parts[part] &= PEER_BITSETS[id][part];
-    const out = [];
     const digit = 31 - Math.clz32(digitMask);
-    for (let part = 0; part < 3; part++) {
-      let m = parts[part];
-      while (m) {
-        const low = m & -m;
-        const id = part * 27 + 31 - Math.clz32(low);
-        if (P[id] & digitMask) out.push(id * 9 + digit);
-        m ^= low;
-      }
-    }
-    return out;
+    return techniques
+      ._commonPeerIds(ids)
+      .filter((id) => P[id] & digitMask)
+      .map((id) => id * 9 + digit);
   },
 
   _tobExtraText: (ctx, ids) =>
     ids
       .map(
         (id) =>
-          `(${techniques._tobDigits(ctx.M[id] & ~ctx.T).join("")})${techniques._formatCellsRC([id])}`,
+          `(${techniques._bits.maskToDigits(ctx.M[id] & ~ctx.T).join("")})${techniques._formatCellsRC([id])}`,
       )
       .join(","),
 
   _tobGuardianText: (ids, z) =>
-    `(${techniques._tobDigits(z).join("")})${techniques._formatCellsRC(ids)}`,
+    `(${techniques._bits.maskToDigits(z).join("")})${techniques._formatCellsRC(ids)}`,
 
   _tobTargets: (elimIds) => elimIds.map((cand) => (cand / 9) | 0),
 
   _tobMakeHint: (found, ctx) => {
     const { branch, body, elimIds, escapes, aux, structure, detail } = found;
     const { M, P, T } = ctx;
-    const digits = techniques._tobDigits(T);
+    const digits = techniques._bits.maskToDigits(T);
     const elims = [...elimIds].sort((a, b) => a - b);
     const cells = elims.map((cand) => {
       const id = (cand / 9) | 0;
@@ -860,10 +719,10 @@ Object.assign(techniques, {
     const candidateColors = [];
     for (const id of sortedBody) {
       const { r, c } = rc(id);
-      for (const num of techniques._tobDigits(P[id] & T))
+      for (const num of techniques._bits.maskToDigits(P[id] & T))
         candidateColors.push({ r, c, num, color: 7 });
       if (escapes.includes(id))
-        for (const num of techniques._tobDigits(P[id] & ~T))
+        for (const num of techniques._bits.maskToDigits(P[id] & ~T))
           candidateColors.push({ r, c, num, color: 3 });
     }
 
@@ -893,13 +752,7 @@ Object.assign(techniques, {
         highlight: { digit: null, state: 0 },
         cellColors,
         candidateColors,
-        candidateMarks: cells.map(({ r, c, num }) => ({
-          r,
-          c,
-          num,
-          marker: "slash",
-          color: 0,
-        })),
+        candidateMarks: techniques._slashMarks(cells),
         links: [],
       },
       meta: {
@@ -915,7 +768,6 @@ Object.assign(techniques, {
 
   _trivalueOddagonBranches: (board, pencils, findAll = false) => {
     const geo = techniques._tobBuildGeometry();
-    const pop = techniques._tobPop;
     const results = [];
     const M = new Int32Array(81);
     const P = new Int32Array(81);
@@ -926,8 +778,7 @@ Object.assign(techniques, {
         if (v) {
           M[id] = 1 << (v - 1);
         } else {
-          let m = 0;
-          for (const d of pencils[r][c]) m |= 1 << (d - 1);
+          const m = techniques._bits.maskFromSet(pencils[r][c]);
           M[id] = m;
           P[id] = m;
         }

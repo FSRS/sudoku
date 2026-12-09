@@ -51,13 +51,7 @@ Object.assign(techniques, {
         visualPlan: {
           highlight: { digit: null, state: 0 },
           cellColors: sources.map(({ r, c }) => ({ r, c, color: 7 })),
-          candidateMarks: uniqueRemovals.map(({ r, c, num }) => ({
-            r,
-            c,
-            num,
-            marker: "slash",
-            color: 0,
-          })),
+          candidateMarks: techniques._slashMarks(uniqueRemovals),
         },
       };
       return findAll ? [res] : res;
@@ -184,9 +178,7 @@ Object.assign(techniques, {
       }
     }
     const isBox = unitName.includes(t("teks_unit_box"));
-    const position = isBox
-      ? `b${techniques._getBoxIndex(r, c) + 1}p${techniques._getPointIndex(r, c) + 1}`
-      : `r${r + 1}c${c + 1}`;
+    const position = techniques._formatAicLocation([r * 9 + c], isBox);
     const detail = t("teks_last_digit_in_at", missingNum, unitName, position);
 
     return {
@@ -279,15 +271,8 @@ Object.assign(techniques, {
 
   hiddenSingle: (board, pencils, findAll = false) => {
     const results = [];
-    // 1. Define types with the display name you want
-    const unitTypes = [
-      { name: "box", label: t("teks_unit_box") },
-      { name: "row", label: t("teks_unit_row") },
-      { name: "col", label: t("teks_unit_col") },
-    ];
 
-    // 2. Iterate through types, then indices (0-8)
-    for (const { name, label } of unitTypes) {
+    for (const { name, label } of techniques._unitTypes()) {
       for (let i = 0; i < 9; i++) {
         // Get the specific unit (e.g., Row 0)
         const unit = techniques._getUnitCells(name, i);
@@ -303,9 +288,7 @@ Object.assign(techniques, {
           if (possibleCells.length === 1) {
             const [r, c] = possibleCells[0];
             const isBox = label === t("teks_unit_box");
-            const position = isBox
-              ? `b${techniques._getBoxIndex(r, c) + 1}p${techniques._getPointIndex(r, c) + 1}`
-              : `r${r + 1}c${c + 1}`;
+            const position = techniques._formatAicLocation([r * 9 + c], isBox);
             const unitLabel = t("teks_unit_with_index", label, i + 1);
             const detail = t(
               "teks_only_cell_with_digit_in",
@@ -349,6 +332,17 @@ Object.assign(techniques, {
     }
     return findAll ? results : { change: false };
   },
+
+  _subsetVisualPlan: (cells, digits, removals, pencils) => ({
+    highlight: { digit: null, state: 0 },
+    cellColors: cells.map(([r, c]) => ({ r, c, color: 6 })),
+    candidateColors: cells.flatMap(([r, c]) =>
+      [...digits]
+        .filter((num) => pencils[r][c].has(num))
+        .map((num) => ({ r, c, num, color: 4 })),
+    ),
+    candidateMarks: techniques._slashMarks(removals),
+  }),
 
   lockedSubset: (board, pencils, size, findAll = false) => {
     // This technique finds subsets of candidates that are locked within the
@@ -432,14 +426,7 @@ Object.assign(techniques, {
               }
 
               if (removals.length > 0) {
-                // Construct the union cells string (e.g., r2c456 or r78c1)
-                const rows = [...new Set(combo.map(([r, c]) => r + 1))]
-                  .sort()
-                  .join("");
-                const cols = [...new Set(combo.map(([r, c]) => c + 1))]
-                  .sort()
-                  .join("");
-                const cellStr = `r${rows}c${cols}`;
+                const cellStr = techniques._formatRectangleBounds(combo);
 
                 const lineType = isRow
                   ? t("teks_unit_row")
@@ -489,22 +476,12 @@ Object.assign(techniques, {
                       b + 1,
                     ),
                   },
-                  visualPlan: {
-                    highlight: { digit: null, state: 0 },
-                    cellColors: combo.map(([r, c]) => ({ r, c, color: 6 })),
-                    candidateColors: combo.flatMap(([r, c]) =>
-                      [...union]
-                        .filter((num) => pencils[r][c].has(num))
-                        .map((num) => ({ r, c, num, color: 4 })),
-                    ),
-                    candidateMarks: removals.map(({ r, c, num }) => ({
-                      r,
-                      c,
-                      num,
-                      marker: "slash",
-                      color: 0,
-                    })),
-                  },
+                  visualPlan: techniques._subsetVisualPlan(
+                    combo,
+                    union,
+                    removals,
+                    pencils,
+                  ),
                   tlg: logic.logic(),
                 };
                 if (!findAll) return res;
@@ -607,27 +584,9 @@ Object.assign(techniques, {
                   secondaryIdx + 1,
                 );
 
-            let cellStr;
-            if (is_pointing) {
-              const points = [
-                ...new Set(
-                  sourceCellsWithNum.map(([r, c]) => pointOf(r, c) + 1),
-                ),
-              ]
-                .sort()
-                .join("");
-              cellStr = `b${primaryIdx + 1}p${points}`;
-            } else {
-              const rows = [...new Set(sourceCellsWithNum.map(([r]) => r + 1))]
-                .sort()
-                .join("");
-              const cols = [
-                ...new Set(sourceCellsWithNum.map(([, c]) => c + 1)),
-              ]
-                .sort()
-                .join("");
-              cellStr = `r${rows}c${cols}`;
-            }
+            const cellStr = is_pointing
+              ? techniques._formatBoxPoints(sourceCellsWithNum, primaryIdx)
+              : techniques._formatRectangleBounds(sourceCellsWithNum);
 
             const detail = is_pointing
               ? t(
@@ -691,13 +650,7 @@ Object.assign(techniques, {
                   num,
                   color: 4,
                 })),
-                candidateMarks: removals.map(({ r, c, num: removalNum }) => ({
-                  r,
-                  c,
-                  num: removalNum,
-                  marker: "slash",
-                  color: 0,
-                })),
+                candidateMarks: techniques._slashMarks(removals),
               },
               tlg: is_pointing
                 ? techniques._tlgLogic([boxSet], [lineSet])
@@ -714,13 +667,7 @@ Object.assign(techniques, {
   nakedSubset: (board, pencils, size, findAll = false) => {
     const results = [];
 
-    const unitTypes = [
-      { name: "box", label: t("teks_unit_box") },
-      { name: "row", label: t("teks_unit_row") },
-      { name: "col", label: t("teks_unit_col") },
-    ];
-
-    for (const { name, label } of unitTypes) {
+    for (const { name, label } of techniques._unitTypes()) {
       for (let i = 0; i < 9; i++) {
         const unit = techniques._getUnitCells(name, i);
         const unitName = t("teks_unit_with_index", label, i + 1); // Now we have the proper name
@@ -774,28 +721,10 @@ Object.assign(techniques, {
             }
 
             if (removals.length > 0) {
-              // --- Format cell string based on unit type ---
-              let cellStr = "";
-              if (name === "box") {
-                const points = [
-                  ...new Set(
-                    cellGroup.map(
-                      ([r, c]) => Math.floor(r % 3) * 3 + Math.floor(c % 3) + 1,
-                    ),
-                  ),
-                ]
-                  .sort()
-                  .join("");
-                cellStr = `b${i + 1}p${points}`;
-              } else {
-                const rows = [...new Set(cellGroup.map(([r, c]) => r + 1))]
-                  .sort()
-                  .join("");
-                const cols = [...new Set(cellGroup.map(([r, c]) => c + 1))]
-                  .sort()
-                  .join("");
-                cellStr = `r${rows}c${cols}`;
-              }
+              const cellStr =
+                name === "box"
+                  ? techniques._formatBoxPoints(cellGroup, i)
+                  : techniques._formatRectangleBounds(cellGroup);
 
               const logic = techniques._tlgBuilder(removals);
               const subsetCands = [];
@@ -843,26 +772,12 @@ Object.assign(techniques, {
                     unitName,
                   ),
                 },
-                visualPlan: {
-                  highlight: { digit: null, state: 0 },
-                  cellColors: cellGroup.map(([r, c]) => ({
-                    r,
-                    c,
-                    color: 6,
-                  })),
-                  candidateColors: cellGroup.flatMap(([r, c]) =>
-                    [...union]
-                      .filter((num) => pencils[r][c].has(num))
-                      .map((num) => ({ r, c, num, color: 4 })),
-                  ),
-                  candidateMarks: removals.map(({ r, c, num }) => ({
-                    r,
-                    c,
-                    num,
-                    marker: "slash",
-                    color: 0,
-                  })),
-                },
+                visualPlan: techniques._subsetVisualPlan(
+                  cellGroup,
+                  union,
+                  removals,
+                  pencils,
+                ),
                 tlg: logic.logic(),
               };
               if (!findAll) return res;
@@ -876,14 +791,9 @@ Object.assign(techniques, {
   },
 
   hiddenSubset: (board, pencils, size, findAll = false) => {
-    const unitTypes = [
-      { name: "box", label: t("teks_unit_box") },
-      { name: "row", label: t("teks_unit_row") },
-      { name: "col", label: t("teks_unit_col") },
-    ];
     const results = [];
 
-    for (const { name, label } of unitTypes) {
+    for (const { name, label } of techniques._unitTypes()) {
       for (let i = 0; i < 9; i++) {
         const unit = techniques._getUnitCells(name, i);
         const unitName = t("teks_unit_with_index", label, i + 1); // Now we have the proper name
@@ -927,28 +837,10 @@ Object.assign(techniques, {
               }
             }
             if (removals.length > 0) {
-              // --- Format cell string based on unit type ---
-              let cellStr = "";
-              if (name === "box") {
-                const points = [
-                  ...new Set(
-                    cells.map(
-                      ([r, c]) => Math.floor(r % 3) * 3 + Math.floor(c % 3) + 1,
-                    ),
-                  ),
-                ]
-                  .sort()
-                  .join("");
-                cellStr = `b${i + 1}p${points}`;
-              } else {
-                const rows = [...new Set(cells.map(([r, c]) => r + 1))]
-                  .sort()
-                  .join("");
-                const cols = [...new Set(cells.map(([r, c]) => c + 1))]
-                  .sort()
-                  .join("");
-                cellStr = `r${rows}c${cols}`;
-              }
+              const cellStr =
+                name === "box"
+                  ? techniques._formatBoxPoints(cells, i)
+                  : techniques._formatRectangleBounds(cells);
 
               // Extract and sort the digits for the string
               const digitsStr = [...numGroup].sort().join("");
@@ -988,22 +880,12 @@ Object.assign(techniques, {
                     cellStr,
                   ),
                 },
-                visualPlan: {
-                  highlight: { digit: null, state: 0 },
-                  cellColors: cells.map(([r, c]) => ({ r, c, color: 6 })),
-                  candidateColors: cells.flatMap(([r, c]) =>
-                    [...numGroupSet]
-                      .filter((num) => pencils[r][c].has(num))
-                      .map((num) => ({ r, c, num, color: 4 })),
-                  ),
-                  candidateMarks: removals.map(({ r, c, num }) => ({
-                    r,
-                    c,
-                    num,
-                    marker: "slash",
-                    color: 0,
-                  })),
-                },
+                visualPlan: techniques._subsetVisualPlan(
+                  cells,
+                  numGroupSet,
+                  removals,
+                  pencils,
+                ),
                 tlg: logic.logic(),
               };
               if (!findAll) return res;
@@ -1117,13 +999,7 @@ Object.assign(techniques, {
                       color: 6,
                     })),
                 ),
-                ...removals.map(({ r, c, num: removalNum }) => ({
-                  r,
-                  c,
-                  num: removalNum,
-                  marker: "slash",
-                  color: 0,
-                })),
+                ...techniques._slashMarks(removals),
               ],
             },
             tlg: techniques._tlgLogic(
@@ -1146,41 +1022,27 @@ Object.assign(techniques, {
     }
     return findAll ? results : { change: false };
   },
-  finnedXWing: (board, pencils, findAll = false) => {
-    if (!findAll) {
-      let result = techniques._findFinnedFish(board, pencils, 2, true, false);
-      if (result.change) return result;
-      return techniques._findFinnedFish(board, pencils, 2, false, false);
-    } else {
-      const r1 = techniques._findFinnedFish(board, pencils, 2, true, true);
-      const r2 = techniques._findFinnedFish(board, pencils, 2, false, true);
-      return [...r1, ...r2];
-    }
-  },
+  finnedXWing: (board, pencils, findAll = false) =>
+    techniques._finnedFish(board, pencils, 2, findAll),
 
-  finnedSwordfish: (board, pencils, findAll = false) => {
-    if (!findAll) {
-      let result = techniques._findFinnedFish(board, pencils, 3, true, false);
-      if (result.change) return result;
-      return techniques._findFinnedFish(board, pencils, 3, false, false);
-    } else {
-      const r1 = techniques._findFinnedFish(board, pencils, 3, true, true);
-      const r2 = techniques._findFinnedFish(board, pencils, 3, false, true);
-      return [...r1, ...r2];
-    }
-  },
+  finnedSwordfish: (board, pencils, findAll = false) =>
+    techniques._finnedFish(board, pencils, 3, findAll),
 
-  finnedJellyfish: (board, pencils, findAll = false) => {
-    if (!findAll) {
-      let result = techniques._findFinnedFish(board, pencils, 4, true, false);
-      if (result.change) return result;
-      return techniques._findFinnedFish(board, pencils, 4, false, false);
-    } else {
-      const r1 = techniques._findFinnedFish(board, pencils, 4, true, true);
-      const r2 = techniques._findFinnedFish(board, pencils, 4, false, true);
-      return [...r1, ...r2];
-    }
-  },
+  finnedJellyfish: (board, pencils, findAll = false) =>
+    techniques._finnedFish(board, pencils, 4, findAll),
+
+  _finnedFish: (board, pencils, fishSize, findAll) =>
+    techniques._rowThenCol(
+      (isRowBased) =>
+        techniques._findFinnedFish(
+          board,
+          pencils,
+          fishSize,
+          isRowBased,
+          findAll,
+        ),
+      findAll,
+    ),
 
   _findFinnedFish: (board, pencils, fishSize, isRowBased, findAll = false) => {
     const g = buildGrid(pencils);
@@ -1280,12 +1142,7 @@ Object.assign(techniques, {
           const baseStr = `${basePrefix}${baseNums}`;
           const coverStr = `${coverPrefix}${coverNums}`;
 
-          const finPoints = [
-            ...new Set(fins.map(([r, c]) => pointOf(r, c) + 1)),
-          ]
-            .sort((a, b) => a - b)
-            .join("");
-          const finStr = `b${finBoxIndex + 1}p${finPoints}`;
+          const finStr = techniques._formatBoxPoints(fins, finBoxIndex);
 
           const resultObj = {
             change: true,
@@ -1354,13 +1211,7 @@ Object.assign(techniques, {
                   marker: "circle",
                   color: 5,
                 })),
-                ...removals.map(({ r, c, num: removalNum }) => ({
-                  r,
-                  c,
-                  num: removalNum,
-                  marker: "slash",
-                  color: 0,
-                })),
+                ...techniques._slashMarks(removals),
               ],
             },
             tlg: techniques._tlgLogic(

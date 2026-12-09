@@ -120,13 +120,7 @@ Object.assign(techniques, {
       num,
       color: 4,
     })),
-    candidateMarks: removals.map(({ r, c, num }) => ({
-      r,
-      c,
-      num,
-      marker: "slash",
-      color: 0,
-    })),
+    candidateMarks: techniques._slashMarks(removals),
   }),
 
   _applyGspVisuals: (cellGroups, kept, removals) => {
@@ -681,13 +675,7 @@ Object.assign(techniques, {
         highlight: { digit: null, state: 0 },
         cellColors,
         candidateColors,
-        candidateMarks: cells.map(({ r, c, num }) => ({
-          r,
-          c,
-          num,
-          marker: "slash",
-          color: 0,
-        })),
+        candidateMarks: techniques._slashMarks(cells),
         links: [],
       },
       meta: {
@@ -716,8 +704,7 @@ Object.assign(techniques, {
           if (v !== sol[id]) return none;
           continue;
         }
-        let m = 0;
-        for (const d of pencils[r][c]) m |= 1 << (d - 1);
+        const m = techniques._bits.maskFromSet(pencils[r][c]);
         if (!(m & (1 << (sol[id] - 1)))) return none;
         cand[id] = m;
       }

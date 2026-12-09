@@ -26,6 +26,82 @@ Object.assign(techniques, {
     return nodes;
   },
 
+  _ensureBasicNodes: (board, pencils) => {
+    const cache = techniques._aicCache;
+    if (cache.AllNodes.length !== 0) return;
+    const bitsets = techniques.buildCandidateBitsets(board, pencils);
+    for (const node of techniques.generateBasicNodesFromBitsets(bitsets)) {
+      cache.NodeCache.set(`${node.digits[0]}_${node.cells[0]}`, node);
+      cache.AllNodes.push(node);
+    }
+  },
+
+  _aicNode: (cache, cells, digits) => {
+    const key = `${digits.join(",")}_${cells
+      .slice()
+      .sort((a, b) => a - b)
+      .join(",")}`;
+    let node = cache.NodeCache.get(key);
+    if (!node) {
+      node = new AICNode(cells, digits);
+      cache.NodeCache.set(key, node);
+      cache.AllNodes.push(node);
+    }
+    return node;
+  },
+
+  _expandAicClosure: (interestedNodes) => {
+    let anyExpansion = false;
+
+    // Expand NAND links only from newly discovered OR nodes.
+    for (const A of interestedNodes) {
+      const nextFrontier = [];
+      const bits = A.OrNandBits;
+
+      for (const B of A.OrFrontier) {
+        for (const C of B.NandNodes) {
+          const word = C.index >>> 5;
+          const mask = 1 << (C.index & 31);
+          if ((bits[word] & mask) === 0) {
+            bits[word] |= mask;
+            nextFrontier.push(C);
+            anyExpansion = true;
+          }
+        }
+      }
+
+      A.OrNandFrontier = nextFrontier;
+    }
+
+    // Expand OR links only from newly discovered OR-NAND nodes. C.OrList is
+    // read live, so a node expanded earlier in this pass already contributes
+    // its new OR nodes, exactly as the Set version did.
+    for (const A of interestedNodes) {
+      const nextFrontier = [];
+      const bits = A.OrBits;
+      const orList = A.OrList;
+
+      for (const C of A.OrNandFrontier) {
+        const candidates = C.OrList;
+        for (let i = 0; i < candidates.length; i++) {
+          const D = candidates[i];
+          const word = D.index >>> 5;
+          const mask = 1 << (D.index & 31);
+          if ((bits[word] & mask) === 0) {
+            bits[word] |= mask;
+            orList.push(D);
+            nextFrontier.push(D);
+            anyExpansion = true;
+          }
+        }
+      }
+
+      A.OrFrontier = nextFrontier;
+    }
+
+    return anyExpansion;
+  },
+
   isBitsetSubset: (bitset1, bitset2) => {
     for (let d = 0; d < 9; d++) {
       for (let p = 0; p < 3; p++) {
@@ -108,15 +184,11 @@ Object.assign(techniques, {
     for (let d = 1; d <= 9; d++) {
       for (let u = 0; u < 27; u++) {
         const presence = [];
-        for (let i = 0; i < 81; i++) {
-          const p = Math.floor(i / 27);
-          const b = i % 27;
-          if ((UNIT_BITSETS[u][p] & (1 << b)) !== 0) {
-            const r = Math.floor(i / 9);
-            const c = i % 9;
-            if (pencils[r][c] && pencils[r][c].has(d)) {
-              presence.push(i);
-            }
+        for (const i of UNIT_IDS[u]) {
+          const r = Math.floor(i / 9);
+          const c = i % 9;
+          if (pencils[r][c] && pencils[r][c].has(d)) {
+            presence.push(i);
           }
         }
 
@@ -125,8 +197,7 @@ Object.assign(techniques, {
         if (u < 18) {
           const boxMap = new Map();
           presence.forEach((id) => {
-            const bId =
-              Math.floor(Math.floor(id / 9) / 3) * 3 + Math.floor((id % 9) / 3);
+            const bId = HOUSE_OF.box(id);
             if (!boxMap.has(bId)) boxMap.set(bId, []);
             boxMap.get(bId).push(id);
           });
@@ -501,13 +572,7 @@ Object.assign(techniques, {
               if (fins.length > 0) {
                 const finRows = new Set(fins.map((id) => Math.floor(id / 9)));
                 const finCols = new Set(fins.map((id) => id % 9));
-                const finBoxes = new Set(
-                  fins.map(
-                    (id) =>
-                      Math.floor(Math.floor(id / 9) / 3) * 3 +
-                      Math.floor((id % 9) / 3),
-                  ),
-                );
+                const finBoxes = new Set(fins.map((id) => HOUSE_OF.box(id)));
                 finsInOneBox = finBoxes.size === 1;
                 isDof1 =
                   finRows.size === 1 || finCols.size === 1 || finsInOneBox;
@@ -861,29 +926,6 @@ Object.assign(techniques, {
     return merged;
   },
 
-  // --- Global Cache for AIC Graph ---
-  _aicCache: {
-    signature: null,
-    AllNodes: [],
-    NodeCache: new Map(),
-    BivalueOrMap: new Map(),
-    BilocationOrMap: new Map(),
-    GroupedOrMap: new Map(),
-    AlsMap: new Map(),
-    AlsPolicyCache: new Map(),
-    FishMap: new Map(),
-    AhsMap: null,
-    GroupedLinkRegistry: new Map(),
-    AlsLinkRegistry: new Map(),
-    FishLinkRegistry: new Map(),
-    AhsLinkRegistry: new Map(),
-    GuardianMap: null,
-    GuardianLinkRegistry: new Map(),
-    BlossomSearchCache: null,
-    BlossomGuardianSearchCache: null,
-    AlmostAicGraph: null,
-  },
-
   _getTemplating: (board, pencils, num) => {
     if (!techniques._templatingCache) techniques._templatingCache = {};
 
@@ -1059,3 +1101,5 @@ Object.assign(techniques, {
     techniques._resetAICCache();
   },
 });
+
+techniques._resetAICCache();

@@ -106,13 +106,7 @@ Object.assign(techniques, {
                     { r: pivot.r, c: pivot.c, num: y, color: 5 },
                     { r: pincer2.r, c: pincer2.c, num: y, color: 5 },
                   ],
-                  candidateMarks: removals.map(({ r, c, num }) => ({
-                    r,
-                    c,
-                    num,
-                    marker: "slash",
-                    color: 0,
-                  })),
+                  candidateMarks: techniques._slashMarks(removals),
                 },
                 tlg: tlg.logic(),
               };
@@ -254,13 +248,7 @@ Object.assign(techniques, {
                         { r: wing2.r, c: wing2.c, num: y, color: 5 },
                       ]),
                 ],
-                candidateMarks: removals.map(({ r, c, num }) => ({
-                  r,
-                  c,
-                  num,
-                  marker: "slash",
-                  color: 0,
-                })),
+                candidateMarks: techniques._slashMarks(removals),
               },
               tlg: tlg.logic(),
             };
@@ -362,21 +350,10 @@ Object.assign(techniques, {
           }
           if (removals.length === 0) continue;
 
-          const formatGroup = (cells, uType, uIdx) => {
-            if (uType === "box") {
-              const pts = [...new Set(cells.map(([r, c]) => pointOf(r, c) + 1))]
-                .sort((a, b) => a - b)
-                .join("");
-              return `b${uIdx + 1}p${pts}`;
-            }
-            const rs = [...new Set(cells.map(([r]) => r + 1))]
-              .sort((a, b) => a - b)
-              .join("");
-            const cs = [...new Set(cells.map(([, c]) => c + 1))]
-              .sort((a, b) => a - b)
-              .join("");
-            return `r${rs}c${cs}`;
-          };
+          const formatGroup = (cells, uType, uIdx) =>
+            uType === "box"
+              ? techniques._formatBoxPoints(cells, uIdx)
+              : techniques._formatRectangleBounds(cells);
 
           const linkStr1 = formatGroup(group1, unitType, unitIndex);
           const linkStr2 = formatGroup(group2, unitType, unitIndex);
@@ -443,13 +420,7 @@ Object.assign(techniques, {
                   color: 4,
                 })),
               ],
-              candidateMarks: removals.map(({ r, c, num }) => ({
-                r,
-                c,
-                num,
-                marker: "slash",
-                color: 0,
-              })),
+              candidateMarks: techniques._slashMarks(removals),
             },
             tlg: tlg.logic(),
           };
@@ -589,13 +560,7 @@ Object.assign(techniques, {
                       { r, c, num: pair[1], color: isEven ? 5 : 4 },
                     ];
                   }),
-                  candidateMarks: removals.map(({ r, c, num }) => ({
-                    r,
-                    c,
-                    num,
-                    marker: "slash",
-                    color: 0,
-                  })),
+                  candidateMarks: techniques._slashMarks(removals),
                 },
                 tlg: tlg.logic(),
               };
@@ -623,6 +588,41 @@ Object.assign(techniques, {
       }
     }
     return findAll ? results : { change: false };
+  },
+
+  _singleDigitChainResult: (
+    name,
+    num,
+    removals,
+    linkStrs,
+    truths,
+    groups,
+    grouped = false,
+  ) => {
+    const candOf = ([r, c]) => [r * 9 + c, num];
+    const tlg = techniques._tlgBuilder(removals);
+    for (const [kind, index] of truths) tlg.truth({ kind, index, digit: num });
+    tlg.link([...groups[1], ...groups[2]].map(candOf));
+    for (const target of tlg.targets) {
+      tlg.connect([target], [...groups[0], ...groups[3]].map(candOf));
+    }
+    return {
+      change: true,
+      type: "remove",
+      cells: removals,
+      hint: {
+        name,
+        mainInfo: t("teks_fish_digit", num),
+        detail: `(${num})(${linkStrs[0]})-(${linkStrs[1]})`,
+      },
+      visualPlan: techniques._buildSingleDigitChainVisualPlan(
+        num,
+        groups.map((cells) => ({ cells })),
+        removals,
+        grouped,
+      ),
+      tlg: tlg.logic(),
+    };
   },
 
   skyscraper: (board, pencils, findAll = false) => {
@@ -694,50 +694,25 @@ Object.assign(techniques, {
             : [baseLoc, link2.line];
 
           const lineKind = isRowBased ? "row" : "col";
-          const candOf = ([r, c]) => [r * 9 + c, num];
-          const tlg = techniques._tlgBuilder(removals);
-          tlg.truth({ kind: lineKind, index: link1.line, digit: num });
-          tlg.truth({ kind: lineKind, index: link2.line, digit: num });
-          tlg.link([candOf(base1), candOf(base2)]);
-          for (const target of tlg.targets) {
-            tlg.connect([target], [candOf(p1), candOf(p2)]);
-          }
-
-          const resultObj = {
-            change: true,
-            type: "remove",
-            cells: removals,
-            hint: {
-              name: t("teks_skyscraper"),
-              mainInfo: t("teks_fish_digit", num),
-              detail: `(${num})(${link1Str})-(${link2Str})`,
-            },
-            visualPlan: techniques._buildSingleDigitChainVisualPlan(
-              num,
-              [
-                { cells: [p1] },
-                { cells: [base1] },
-                { cells: [base2] },
-                { cells: [p2] },
-              ],
-              removals,
-            ),
-            tlg: tlg.logic(),
-          };
-          if (!findAll) return { change: true, res: resultObj };
+          const resultObj = techniques._singleDigitChainResult(
+            t("teks_skyscraper"),
+            num,
+            removals,
+            [link1Str, link2Str],
+            [
+              [lineKind, link1.line],
+              [lineKind, link2.line],
+            ],
+            [[p1], [base1], [base2], [p2]],
+          );
+          if (!findAll) return resultObj;
           results.push(resultObj);
         }
       }
       return findAll ? results : { change: false };
     };
 
-    if (!findAll) {
-      let result = skyscraperLogic(true);
-      if (result.change) return result.res;
-      result = skyscraperLogic(false);
-      return result.change ? result.res : { change: false };
-    }
-    return [...skyscraperLogic(true), ...skyscraperLogic(false)];
+    return techniques._rowThenCol(skyscraperLogic, findAll);
   },
   twoStringKite: (board, pencils, findAll = false) => {
     const g = buildGrid(pencils);
@@ -813,36 +788,17 @@ Object.assign(techniques, {
               const link1Str = `r${p1[0] + 1}c${p1[1] + 1}=r${pBox1[0] + 1}c${pBox1[1] + 1}`;
               const link2Str = `r${pBox2[0] + 1}c${pBox2[1] + 1}=r${p2[0] + 1}c${p2[1] + 1}`;
 
-              const candOf = ([r, c]) => [r * 9 + c, num];
-              const tlg = techniques._tlgBuilder(removals);
-              tlg.truth({ kind: "row", index: r_base, digit: num });
-              tlg.truth({ kind: "col", index: c_base, digit: num });
-              tlg.link([candOf(pBox1), candOf(pBox2)]);
-              for (const target of tlg.targets) {
-                tlg.connect([target], [candOf(p1), candOf(p2)]);
-              }
-
-              const resultObj = {
-                change: true,
-                type: "remove",
-                cells: removals,
-                hint: {
-                  name: t("teks_TSK"),
-                  mainInfo: t("teks_fish_digit", num),
-                  detail: `(${num})(${link1Str})-(${link2Str})`,
-                },
-                visualPlan: techniques._buildSingleDigitChainVisualPlan(
-                  num,
-                  [
-                    { cells: [p1] },
-                    { cells: [pBox1] },
-                    { cells: [pBox2] },
-                    { cells: [p2] },
-                  ],
-                  removals,
-                ),
-                tlg: tlg.logic(),
-              };
+              const resultObj = techniques._singleDigitChainResult(
+                t("teks_TSK"),
+                num,
+                removals,
+                [link1Str, link2Str],
+                [
+                  ["row", r_base],
+                  ["col", c_base],
+                ],
+                [[p1], [pBox1], [pBox2], [p2]],
+              );
               if (!findAll) return resultObj;
               results.push(resultObj);
             }
@@ -924,41 +880,18 @@ Object.assign(techniques, {
               const link1Str = `b${b + 1}p${p1BoxIndex}=b${b + 1}p${p2BoxIndex}`;
               const link2Str = `r${pC[0] + 1}c${pC[1] + 1}=r${pD[0] + 1}c${pD[1] + 1}`;
 
-              const candOf = ([r, c]) => [r * 9 + c, num];
-              const tlg = techniques._tlgBuilder(removals);
-              tlg.truth({ kind: "box", index: b, digit: num });
-              tlg.truth({
-                kind: isRowBased ? "row" : "col",
-                index: strongIdx,
-                digit: num,
-              });
-              tlg.link([candOf(pB), candOf(pC)]);
-              for (const target of tlg.targets) {
-                tlg.connect([target], [candOf(pA), candOf(pD)]);
-              }
-
-              const resultObj = {
-                change: true,
-                type: "remove",
-                cells: removals,
-                hint: {
-                  name: t("teks_crane"),
-                  mainInfo: t("teks_fish_digit", num),
-                  detail: `(${num})(${link1Str})-(${link2Str})`,
-                },
-                visualPlan: techniques._buildSingleDigitChainVisualPlan(
-                  num,
-                  [
-                    { cells: [pA] },
-                    { cells: [pB] },
-                    { cells: [pC] },
-                    { cells: [pD] },
-                  ],
-                  removals,
-                ),
-                tlg: tlg.logic(),
-              };
-              if (!findAll) return { change: true, res: resultObj };
+              const resultObj = techniques._singleDigitChainResult(
+                t("teks_crane"),
+                num,
+                removals,
+                [link1Str, link2Str],
+                [
+                  ["box", b],
+                  [isRowBased ? "row" : "col", strongIdx],
+                ],
+                [[pA], [pB], [pC], [pD]],
+              );
+              if (!findAll) return resultObj;
               results.push(resultObj);
             }
           }
@@ -967,13 +900,7 @@ Object.assign(techniques, {
       return findAll ? results : { change: false };
     };
 
-    if (!findAll) {
-      let result = turbotLogic(true);
-      if (result.change) return result.res;
-      result = turbotLogic(false);
-      return result.change ? result.res : { change: false };
-    }
-    return [...turbotLogic(true), ...turbotLogic(false)];
+    return techniques._rowThenCol(turbotLogic, findAll);
   },
   groupedKite: (board, pencils, findAll = false) => {
     const g = buildGrid(pencils);
@@ -1035,43 +962,18 @@ Object.assign(techniques, {
             const group1 = box_n_cells.filter(([r]) => r === r1);
             const group2 = box_n_cells.filter(([, c]) => c === c1);
 
-            const candOf = ([r, c]) => [r * 9 + c, num];
-            const tlg = techniques._tlgBuilder([{ r: r2, c: c2, num }]);
-            tlg.truth({ kind: "row", index: r1, digit: num });
-            tlg.truth({ kind: "col", index: c1, digit: num });
-            tlg.link([...group1, ...group2].map(candOf));
-            for (const target of tlg.targets) {
-              tlg.connect(
-                [target],
-                [
-                  [r1 * 9 + c2, num],
-                  [r2 * 9 + c1, num],
-                ],
-              );
-            }
-
-            const resultObj = {
-              change: true,
-              type: "remove",
-              cells: [{ r: r2, c: c2, num }],
-              hint: {
-                name: t("teks_grouped_TSK"),
-                mainInfo: t("teks_fish_digit", num),
-                detail: `(${num})(${link1Str})-(${link2Str})`,
-              },
-              visualPlan: techniques._buildSingleDigitChainVisualPlan(
-                num,
-                [
-                  { cells: [[r1, c2]] },
-                  { cells: group1 },
-                  { cells: group2 },
-                  { cells: [[r2, c1]] },
-                ],
-                [{ r: r2, c: c2, num }],
-                true,
-              ),
-              tlg: tlg.logic(),
-            };
+            const resultObj = techniques._singleDigitChainResult(
+              t("teks_grouped_TSK"),
+              num,
+              [{ r: r2, c: c2, num }],
+              [link1Str, link2Str],
+              [
+                ["row", r1],
+                ["col", c1],
+              ],
+              [[[r1, c2]], group1, group2, [[r2, c1]]],
+              true,
+            );
             if (!findAll) return resultObj;
             results.push(resultObj);
           }
@@ -1148,64 +1050,29 @@ Object.assign(techniques, {
                   isRowVersion ? c === c1 : r === r1,
                 );
 
-                const pGroup = [
-                  ...new Set(groupCells.map(([r, c]) => pointOf(r, c) + 1)),
-                ]
-                  .sort()
-                  .join("");
-                const pBase = [
-                  ...new Set(baseCells.map(([r, c]) => pointOf(r, c) + 1)),
-                ]
-                  .sort()
-                  .join("");
-
-                const link1Str = `b${b + 1}p${pGroup}=b${b + 1}p${pBase}`;
+                const link1Str = `${techniques._formatBoxPoints(groupCells, b)}=${techniques._formatBoxPoints(baseCells, b)}`;
                 const link2Str = isRowVersion
                   ? `r${r2 + 1}c${c1 + 1}=r${r2 + 1}c${c2 + 1}`
                   : `r${r1 + 1}c${c2 + 1}=r${r2 + 1}c${c2 + 1}`;
 
-                const candOf = ([r, c]) => [r * 9 + c, num];
-                const tlg = techniques._tlgBuilder([
-                  { r: elimR, c: elimC, num },
-                ]);
-                tlg.truth({ kind: "box", index: b, digit: num });
-                tlg.truth({
-                  kind: isRowVersion ? "row" : "col",
-                  index: idx2,
-                  digit: num,
-                });
-                tlg.link(
-                  [...baseCells, isRowVersion ? [r2, c1] : [r1, c2]].map(
-                    candOf,
-                  ),
+                const resultObj = techniques._singleDigitChainResult(
+                  t("teks_ER"),
+                  num,
+                  [{ r: elimR, c: elimC, num }],
+                  [link1Str, link2Str],
+                  [
+                    ["box", b],
+                    [isRowVersion ? "row" : "col", idx2],
+                  ],
+                  [
+                    groupCells,
+                    baseCells,
+                    isRowVersion ? [[r2, c1]] : [[r1, c2]],
+                    [[r2, c2]],
+                  ],
+                  true,
                 );
-                for (const target of tlg.targets) {
-                  tlg.connect([target], [...groupCells, [r2, c2]].map(candOf));
-                }
-
-                const resultObj = {
-                  change: true,
-                  type: "remove",
-                  cells: [{ r: elimR, c: elimC, num }],
-                  hint: {
-                    name: t("teks_ER"),
-                    mainInfo: t("teks_fish_digit", num),
-                    detail: `(${num})(${link1Str})-(${link2Str})`,
-                  },
-                  visualPlan: techniques._buildSingleDigitChainVisualPlan(
-                    num,
-                    [
-                      { cells: groupCells },
-                      { cells: baseCells },
-                      { cells: isRowVersion ? [[r2, c1]] : [[r1, c2]] },
-                      { cells: [[r2, c2]] },
-                    ],
-                    [{ r: elimR, c: elimC, num }],
-                    true,
-                  ),
-                  tlg: tlg.logic(),
-                };
-                if (!findAll) return { change: true, res: resultObj };
+                if (!findAll) return resultObj;
                 results.push(resultObj);
               }
             }
@@ -1215,12 +1082,6 @@ Object.assign(techniques, {
       return findAll ? results : { change: false };
     };
 
-    if (!findAll) {
-      let result = logic(true);
-      if (result.change) return result.res;
-      result = logic(false);
-      return result.change ? result.res : { change: false };
-    }
-    return [...logic(true), ...logic(false)];
+    return techniques._rowThenCol(logic, findAll);
   },
 });

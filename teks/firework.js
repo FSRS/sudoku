@@ -10,14 +10,9 @@ Object.assign(techniques, {
     }
   },
 
-  fireworkQuadruple: (board, pencils, findAll = false) => {
-    const results = [];
+  _fireworkEliminations: (pencils) => {
     const bitFor = techniques._bits.bitFor;
     const maskFromSet = techniques._bits.maskFromSet;
-    const bitCount = techniques._bits.popcount;
-    const maskToDigits = techniques._bits.maskToDigits;
-    const boxIndex = techniques._getBoxIndex;
-
     const eliminations = [];
 
     const restrictMask = (r, c, mask) => {
@@ -42,6 +37,19 @@ Object.assign(techniques, {
         }
       }
     };
+
+    return { eliminations, restrictMask, removeMask };
+  },
+
+  fireworkQuadruple: (board, pencils, findAll = false) => {
+    const results = [];
+    const bitFor = techniques._bits.bitFor;
+    const maskFromSet = techniques._bits.maskFromSet;
+    const bitCount = techniques._bits.popcount;
+    const maskToDigits = techniques._bits.maskToDigits;
+    const boxIndex = techniques._getBoxIndex;
+    const { eliminations, restrictMask, removeMask } =
+      techniques._fireworkEliminations(pencils);
 
     const getFireworkDigits = (c1, c2, pivot) => {
       const pivotBox = boxIndex(pivot[0], pivot[1]);
@@ -315,15 +323,8 @@ Object.assign(techniques, {
                           ...pair1Visuals.candidateColors,
                           ...pair2Visuals.candidateColors,
                         ],
-                        candidateMarks: resultEliminations.map(
-                          ({ r, c, num }) => ({
-                            r,
-                            c,
-                            num,
-                            marker: "slash",
-                            color: 0,
-                          }),
-                        ),
+                        candidateMarks:
+                          techniques._slashMarks(resultEliminations),
                       },
                       tlg: tlg.logic(),
                     };
@@ -348,32 +349,9 @@ Object.assign(techniques, {
     const maskToDigits = techniques._bits.maskToDigits;
     const boxIndex = techniques._getBoxIndex;
     const boxStart = (b) => [Math.floor(b / 3) * 3, (b % 3) * 3];
+    const { eliminations, restrictMask, removeMask } =
+      techniques._fireworkEliminations(pencils);
 
-    const eliminations = [];
-
-    // Helper: record elimination
-    const restrictMask = (r, c, mask) => {
-      const before = maskFromSet(pencils[r][c]);
-      const after = before & mask;
-      if (after !== before) {
-        for (let d = 1; d <= 9; d++) {
-          const bit = bitFor(d);
-          if (before & bit && !(after & bit))
-            eliminations.push({ r, c, num: d });
-        }
-      }
-    };
-
-    const removeMask = (r, c, mask) => {
-      const before = maskFromSet(pencils[r][c]);
-      const after = before & ~mask;
-      if (after !== before && before & mask) {
-        for (let d = 1; d <= 9; d++) {
-          const bit = bitFor(d);
-          if (mask & bit && before & bit) eliminations.push({ r, c, num: d });
-        }
-      }
-    };
     for (let rIdx = 0; rIdx < 9; rIdx++) {
       const rowCells = [];
       for (let c = 0; c < 9; c++)
@@ -631,15 +609,8 @@ Object.assign(techniques, {
                                               color: 5,
                                             })),
                                       ),
-                                      candidateMarks: eliminations.map(
-                                        ({ r, c, num }) => ({
-                                          r,
-                                          c,
-                                          num,
-                                          marker: "slash",
-                                          color: 0,
-                                        }),
-                                      ),
+                                      candidateMarks:
+                                        techniques._slashMarks(eliminations),
                                     },
                                     tlg: tlg.logic(),
                                   };

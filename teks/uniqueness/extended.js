@@ -14,6 +14,14 @@ Object.assign(techniques, {
     );
   },
 
+  _isConjugatePair: (pencils, num, unitCells, pair) => {
+    const holders = unitCells.filter(([r, c]) => pencils[r][c].has(num));
+    return (
+      holders.length === 2 &&
+      pair.every(([r, c]) => holders.some((h) => h[0] === r && h[1] === c))
+    );
+  },
+
   _avoidableERHasDeadlyFilling: (
     pairs,
     digits,
@@ -508,18 +516,11 @@ Object.assign(techniques, {
     optionsOrFindAll = false,
     requestedFindAll = false,
   ) => {
-    const options =
-      optionsOrFindAll && typeof optionsOrFindAll === "object"
-        ? optionsOrFindAll
-        : {};
-    const findAll =
-      typeof optionsOrFindAll === "boolean"
-        ? optionsOrFindAll
-        : requestedFindAll;
-    const avoidable = options.avoidable === true;
-    const filledValues = avoidable
-      ? techniques._getAvoidableFilledValues(board)
-      : null;
+    const { findAll, avoidable, filledValues } = techniques._uniquenessOptions(
+      board,
+      optionsOrFindAll,
+      requestedFindAll,
+    );
     const results = [];
     if (avoidable && !filledValues)
       return findAll ? results : { change: false };
@@ -604,16 +605,27 @@ Object.assign(techniques, {
       return plan;
     };
 
-    const getEURTlg = (cells, digits, removals, build = () => {}) => {
-      const logic = techniques._tlgDeadlyCells(
-        cells,
-        digits,
-        pencils,
-        removals,
-      );
-      build(logic);
-      return logic.logic();
-    };
+    const getEURTlg = (cells, digits, removals, build) =>
+      techniques._tlgDeadlyLogic(cells, digits, pencils, removals, build);
+
+    const typeNames = avoidable
+      ? {
+          1: "teks_AEUR_type_1",
+          2: "teks_AEUR_type_2",
+          3: "teks_AEUR_type_3",
+          4: "teks_AEUR_type_4",
+          5: "teks_AEUR_type_5",
+          6: "teks_AEUR_type_6",
+        }
+      : {
+          1: "teks_EUR_type_1",
+          2: "teks_EUR_type_2",
+          3: "teks_EUR_type_3",
+          4: "teks_EUR_type_4",
+          5: "teks_EUR_type_5",
+          6: "teks_EUR_type_6",
+        };
+    const digitsKey = avoidable ? "teks_AEUR_digits" : "teks_EUR_digits";
 
     for (const er of ers) {
       const { cells, digits, is_nx2, placedCells = [] } = er;
@@ -640,6 +652,13 @@ Object.assign(techniques, {
       );
 
       const baseDigitsStr = digits.sort().join("");
+      const makeResult = techniques._deadlyResultMaker(
+        typeNames,
+        digitsKey,
+        [baseDigitsStr],
+        (type, removals, extraData) =>
+          getEURVisualPlan(type, cells, digits, removals, extraData),
+      );
       let detailPrefixCache = null;
       const getDetailPrefix = () => {
         if (detailPrefixCache === null) {
@@ -667,26 +686,13 @@ Object.assign(techniques, {
           if (pencils[r][c].has(d)) removals.push({ r, c, num: d });
         });
         if (removals.length > 0) {
-          const resultObj = {
-            change: true,
-            type: "remove",
-            cells: _getUniqueRemovals(removals),
-            hint: {
-              name: t(avoidable ? "teks_AEUR_type_1" : "teks_EUR_type_1"),
-              mainInfo: t(
-                avoidable ? "teks_AEUR_digits" : "teks_EUR_digits",
-                baseDigitsStr,
-              ),
-              detail: getDetailPrefix(),
-            },
-            visualPlan: getEURVisualPlan(
-              1,
-              cells,
-              digits,
-              _getUniqueRemovals(removals),
-            ),
-            ...(tlgFits && { tlg: getEURTlg(cells, digits, removals) }),
-          };
+          const resultObj = makeResult(
+            1,
+            removals,
+            getDetailPrefix(),
+            undefined,
+            tlgFits && getEURTlg(cells, digits, removals),
+          );
           if (!findAll) return resultObj;
           results.push(resultObj);
           continue;
@@ -714,15 +720,8 @@ Object.assign(techniques, {
           }
         }
         if (isCommonGuardian) {
-          const [firstR, firstC] = extra_cells[0];
           const guardiansShareHouse =
-            extra_cells.every(([r]) => r === firstR) ||
-            extra_cells.every(([, c]) => c === firstC) ||
-            extra_cells.every(
-              ([r, c]) =>
-                techniques._getBoxIndex(r, c) ===
-                techniques._getBoxIndex(firstR, firstC),
-            );
+            techniques._getCommonUnits(extra_cells).length > 0;
           const peers = techniques._findCommonPeers(
             extra_cells,
             cells,
@@ -735,28 +734,13 @@ Object.assign(techniques, {
             }
           }
           if (removals.length > 0) {
-            const resultObj = {
-              change: true,
-              type: "remove",
-              cells: _getUniqueRemovals(removals),
-              hint: {
-                name: guardiansShareHouse
-                  ? t(avoidable ? "teks_AEUR_type_2" : "teks_EUR_type_2")
-                  : t(avoidable ? "teks_AEUR_type_5" : "teks_EUR_type_5"),
-                mainInfo: t(
-                  avoidable ? "teks_AEUR_digits" : "teks_EUR_digits",
-                  baseDigitsStr,
-                ),
-                detail: getDetailPrefix(),
-              },
-              visualPlan: getEURVisualPlan(
-                guardiansShareHouse ? 2 : 5,
-                cells,
-                digits,
-                _getUniqueRemovals(removals),
-              ),
-              ...(tlgFits && {
-                tlg: getEURTlg(cells, digits, removals, (logic) => {
+            const resultObj = makeResult(
+              guardiansShareHouse ? 2 : 5,
+              removals,
+              getDetailPrefix(),
+              undefined,
+              tlgFits &&
+                getEURTlg(cells, digits, removals, (logic) => {
                   const guards = extra_cells.map(([r, c]) => [
                     r * 9 + c,
                     common_extra_cand,
@@ -765,8 +749,7 @@ Object.assign(techniques, {
                     logic.connect([[r * 9 + c, num]], guards);
                   }
                 }),
-              }),
-            };
+            );
             if (!findAll) return resultObj;
             results.push(resultObj);
             continue;
@@ -776,37 +759,7 @@ Object.assign(techniques, {
 
       // --- Type 3 (ER + Naked Subset) ---
       if (extra_cells.length === 2 || extra_cells.length === 3) {
-        const sharedUnits = [];
-        const r_set = new Set(extra_cells.map((c) => c[0]));
-        const c_set = new Set(extra_cells.map((c) => c[1]));
-        const b_set = new Set(
-          extra_cells.map(([r, c]) => techniques._getBoxIndex(r, c)),
-        );
-
-        if (r_set.size === 1) {
-          const idx = r_set.values().next().value;
-          sharedUnits.push({
-            type: "row",
-            idx,
-            cells: techniques._getUnitCells("row", idx),
-          });
-        }
-        if (c_set.size === 1) {
-          const idx = c_set.values().next().value;
-          sharedUnits.push({
-            type: "col",
-            idx,
-            cells: techniques._getUnitCells("col", idx),
-          });
-        }
-        if (b_set.size === 1) {
-          const idx = b_set.values().next().value;
-          sharedUnits.push({
-            type: "box",
-            idx,
-            cells: techniques._getUnitCells("box", idx),
-          });
-        }
+        const sharedUnits = techniques._getCommonUnits(extra_cells);
 
         if (sharedUnits.length > 0) {
           const virtual_cands = new Set();
@@ -816,74 +769,26 @@ Object.assign(techniques, {
             });
           });
 
-          const processUnit = (unitCellsRaw) => {
-            const erCellsSet = new Set(cells.map(JSON.stringify));
-            const unitCells = unitCellsRaw.filter(
-              ([r, c]) =>
-                !erCellsSet.has(JSON.stringify([r, c])) && board[r][c] === 0,
-            );
-            if (unitCells.length < 1) return null;
-
-            for (let k = 1; k <= unitCells.length; k++) {
-              for (const chosen of techniques.combinations(unitCells, k)) {
-                const union = new Set(virtual_cands);
-                chosen.forEach(([r, c]) =>
-                  pencils[r][c].forEach((p) => union.add(p)),
-                );
-
-                if (union.size === k + 1) {
-                  const local_removals = [];
-                  const chosenSet = new Set(chosen.map(JSON.stringify));
-                  for (const [r, c] of unitCells) {
-                    if (chosenSet.has(JSON.stringify([r, c]))) continue;
-                    for (const d of union) {
-                      if (pencils[r][c].has(d))
-                        local_removals.push({ r, c, num: d });
-                    }
-                  }
-                  if (local_removals.length > 0)
-                    return { removals: local_removals, chosen, union };
-                }
-              }
-            }
-            return null;
-          };
-
           for (const unit of sharedUnits) {
-            const res = processUnit(unit.cells);
+            const res = techniques._findVirtualSubset(
+              unit.cells,
+              cells,
+              virtual_cands,
+              board,
+              pencils,
+            );
             if (res) {
               const subsetStr =
                 unit.type === "box"
                   ? formatBP(res.chosen, unit.idx)
                   : formatRC(res.chosen);
-              const resultObj = {
-                change: true,
-                type: "remove",
-                cells: _getUniqueRemovals(res.removals),
-                hint: {
-                  name: t(avoidable ? "teks_AEUR_type_3" : "teks_EUR_type_3"),
-                  mainInfo: t(
-                    avoidable ? "teks_AEUR_digits" : "teks_EUR_digits",
-                    baseDigitsStr,
-                  ),
-                  detail: t(
-                    "teks_EUR_subset_cells",
-                    getDetailPrefix(),
-                    subsetStr,
-                  ),
-                },
-                visualPlan: getEURVisualPlan(
-                  3,
-                  cells,
-                  digits,
-                  _getUniqueRemovals(res.removals),
-                  {
-                    subsetCells: res.chosen,
-                    subsetCands: res.union,
-                  },
-                ),
-                ...(tlgFits && {
-                  tlg: getEURTlg(cells, digits, res.removals, (logic) => {
+              const resultObj = makeResult(
+                3,
+                res.removals,
+                t("teks_EUR_subset_cells", getDetailPrefix(), subsetStr),
+                { subsetCells: res.chosen, subsetCands: res.union },
+                tlgFits &&
+                  getEURTlg(cells, digits, res.removals, (logic) => {
                     for (const [r, c] of res.chosen) {
                       logic.truth({ kind: "cell", cell: r * 9 + c });
                     }
@@ -895,8 +800,7 @@ Object.assign(techniques, {
                       });
                     }
                   }),
-                }),
-              };
+              );
               if (!findAll) return resultObj;
               results.push(resultObj);
               continue;
@@ -912,49 +816,22 @@ Object.assign(techniques, {
 
         // Type 4: Extras see each other
         if (techniques._sees([e1r, e1c], [e2r, e2c])) {
-          let unitType, unitIndex, loc1, loc2;
-          if (e1r === e2r) {
-            unitType = "row";
-            unitIndex = e1r;
-            loc1 = e1c;
-            loc2 = e2c;
-          } else if (e1c === e2c) {
-            unitType = "col";
-            unitIndex = e1c;
-            loc1 = e1r;
-            loc2 = e2r;
-          } else {
-            unitType = "box";
-            unitIndex = techniques._getBoxIndex(e1r, e1c);
-          }
+          const {
+            type: unitType,
+            idx: unitIndex,
+            cells: unitCells,
+          } = techniques._getCommonUnits(extra_cells)[0];
 
           for (const d of digits) {
             if (!pencils[e1r][e1c].has(d) || !pencils[e2r][e2c].has(d))
               continue;
 
-            let is_strong_link = false;
-            if (unitType !== "box") {
-              is_strong_link = techniques._isStrongLink(
-                pencils,
-                d,
-                unitType,
-                unitIndex,
-                loc1,
-                loc2,
-              );
-            } else {
-              const boxCells = techniques._getUnitCells("box", unitIndex);
-              const candLocs = boxCells.filter(([r, c]) =>
-                pencils[r][c].has(d),
-              );
-              if (
-                candLocs.length === 2 &&
-                candLocs.some(([r, c]) => r === e1r && c === e1c) &&
-                candLocs.some(([r, c]) => r === e2r && c === e2c)
-              ) {
-                is_strong_link = true;
-              }
-            }
+            const is_strong_link = techniques._isConjugatePair(
+              pencils,
+              d,
+              unitCells,
+              extra_cells,
+            );
 
             if (is_strong_link) {
               const v_cands = digits.filter((cand) => cand !== d);
@@ -975,44 +852,25 @@ Object.assign(techniques, {
                     ([r, c]) => HOUSE_OF[unitType](r * 9 + c) === unitIndex,
                   ).length === 2;
 
-                const resultObj = {
-                  change: true,
-                  type: "remove",
-                  cells: _getUniqueRemovals(removals),
-                  hint: {
-                    name: t(avoidable ? "teks_AEUR_type_4" : "teks_EUR_type_4"),
-                    mainInfo: t(
-                      avoidable ? "teks_AEUR_digits" : "teks_EUR_digits",
-                      baseDigitsStr,
-                    ),
-                    detail: t(
-                      "teks_EUR_type_4_restricted_base_detail",
-                      getDetailPrefix(),
-                      d,
-                      restrictedCellsStr,
-                    ),
-                  },
-                  visualPlan: getEURVisualPlan(
-                    4,
-                    cells,
-                    digits,
-                    _getUniqueRemovals(removals),
-                    {
-                      restrictedDigit: d,
-                      e1: [e1r, e1c],
-                      e2: [e2r, e2c],
-                    },
+                const resultObj = makeResult(
+                  4,
+                  removals,
+                  t(
+                    "teks_EUR_type_4_restricted_base_detail",
+                    getDetailPrefix(),
+                    d,
+                    restrictedCellsStr,
                   ),
-                  ...(tlgHouse && {
-                    tlg: getEURTlg(cells, digits, removals, (logic) =>
+                  { restrictedDigit: d, e1: [e1r, e1c], e2: [e2r, e2c] },
+                  tlgHouse &&
+                    getEURTlg(cells, digits, removals, (logic) =>
                       logic.truth({
                         kind: unitType,
                         index: unitIndex,
                         digit: d,
                       }),
                     ),
-                  }),
-                };
+                );
                 if (!findAll) return resultObj;
                 results.push(resultObj);
                 continue;
@@ -1069,35 +927,21 @@ Object.assign(techniques, {
               if (pencils[e2r][e2c].has(d))
                 removals.push({ r: e2r, c: e2c, num: d });
               if (removals.length > 0) {
-                const resultObj = {
-                  change: true,
-                  type: "remove",
-                  cells: _getUniqueRemovals(removals),
-                  hint: {
-                    name: t(avoidable ? "teks_AEUR_type_6" : "teks_EUR_type_6"),
-                    mainInfo: t(
-                      avoidable ? "teks_AEUR_digits" : "teks_EUR_digits",
-                      baseDigitsStr,
-                    ),
-                    detail: t(
-                      "teks_EUR_type_6_guardian_elimination_detail",
-                      getDetailPrefix(),
-                      d,
-                    ),
-                  },
-                  visualPlan: getEURVisualPlan(
-                    6,
-                    cells,
-                    digits,
-                    _getUniqueRemovals(removals),
-                    {
-                      restrictedDigit: d,
-                      is_nx2,
-                      e1: [e1r, e1c],
-                      e2: [e2r, e2c],
-                    },
+                const resultObj = makeResult(
+                  6,
+                  removals,
+                  t(
+                    "teks_EUR_type_6_guardian_elimination_detail",
+                    getDetailPrefix(),
+                    d,
                   ),
-                };
+                  {
+                    restrictedDigit: d,
+                    is_nx2,
+                    e1: [e1r, e1c],
+                    e2: [e2r, e2c],
+                  },
+                );
                 if (!findAll) return resultObj;
                 results.push(resultObj);
                 continue;

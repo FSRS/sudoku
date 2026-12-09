@@ -253,13 +253,7 @@ Object.assign(techniques, {
                           .filter((num) => pencils[r][c].has(num))
                           .map((num) => ({ r, c, num, color: 4 })),
                       ),
-                      candidateMarks: uniqueElims.map(({ r, c, num }) => ({
-                        r,
-                        c,
-                        num,
-                        marker: "slash",
-                        color: 0,
-                      })),
+                      candidateMarks: techniques._slashMarks(uniqueElims),
                     },
                     tlg: tlg.logic(),
                   };
@@ -330,15 +324,6 @@ Object.assign(techniques, {
     };
 
     const formatRC = techniques._formatCellsRC;
-
-    const formatBP = (cells, boxNum) => {
-      if (!cells || cells.length === 0) return "";
-      const points = cells
-        .map((c) => (c[0] % 3) * 3 + (c[1] % 3) + 1)
-        .sort((a, b) => a - b)
-        .join("");
-      return `b${boxNum}p${points}`;
-    };
 
     const recordRemovalsFromMask = (elimArr, cellList, positionsSet, mask) => {
       for (const [r, c] of cellList) {
@@ -479,7 +464,7 @@ Object.assign(techniques, {
                       const bCells = parsePosSet(B.positions);
 
                       const strA = formatRC(aCells);
-                      const strB = formatBP(bCells, boxNum);
+                      const strB = techniques._formatBoxPoints(bCells, b);
                       const strC = formatRC(C);
 
                       const totalMask = A.mask | B.mask | V_mask;
@@ -562,13 +547,7 @@ Object.assign(techniques, {
                             })),
                           ],
                           candidateColors,
-                          candidateMarks: eliminations.map(({ r, c, num }) => ({
-                            r,
-                            c,
-                            num,
-                            marker: "slash",
-                            color: 0,
-                          })),
+                          candidateMarks: techniques._slashMarks(eliminations),
                         },
                         tlg: tlg.logic(),
                       };

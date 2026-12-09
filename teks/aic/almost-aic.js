@@ -4,36 +4,12 @@ Object.assign(techniques, {
   _buildAlmostAicGraph: (board, pencils) => {
     techniques._useSharedAICCache(board, pencils);
     const cache = techniques._aicCache;
-
-    if (cache.AllNodes.length === 0) {
-      const candidateBitsets = techniques.buildCandidateBitsets(board, pencils);
-      const baseNodes =
-        techniques.generateBasicNodesFromBitsets(candidateBitsets);
-      baseNodes.forEach((n) => {
-        const key = `${n.digits.join(",")}_${n.cells
-          .slice()
-          .sort((a, b) => a - b)
-          .join(",")}`;
-        cache.NodeCache.set(key, n);
-        cache.AllNodes.push(n);
-      });
-    }
+    techniques._ensureBasicNodes(board, pencils);
 
     const allNodes = cache.AllNodes;
-    const nodeCache = cache.NodeCache;
 
-    const getNode = (cells, digits) => {
-      const dArr = Array.isArray(digits) ? digits : [digits];
-      const key = `${dArr.join(",")}_${cells
-        .slice()
-        .sort((a, b) => a - b)
-        .join(",")}`;
-      if (nodeCache.has(key)) return nodeCache.get(key);
-      const newNode = new AICNode(cells, dArr);
-      nodeCache.set(key, newNode);
-      allNodes.push(newNode);
-      return newNode;
-    };
+    const getNode = (cells, digits) =>
+      techniques._aicNode(cache, cells, digits);
 
     const cacheKey = "AlmostAicGraph";
     const useGuardian = techniques._aicUseGuardianLinks === true;
@@ -379,29 +355,10 @@ Object.assign(techniques, {
   ) => {
     const tlg = techniques._tlgBuilder(removals);
     const guardianLinks = [];
-    const candsOf = (node) => {
-      const cands = [];
-      for (const id of node.cells) {
-        for (const d of node.digits) {
-          if (pencils[Math.floor(id / 9)][id % 9].has(d)) cands.push([id, d]);
-        }
-      }
-      return cands;
-    };
-    const nandHas = (node, [id, d]) =>
-      (node.NandBitset[d - 1][CELL_PART[id]] & CELL_BIT[id]) !== 0;
-    const tie = (cand, node) =>
-      tlg.connect([cand], candsOf(node), (other) => nandHas(node, other));
-    const weak = (p, q) =>
-      tlg.connect(
-        candsOf(p),
-        candsOf(q),
-        (cand) => nandHas(p, cand) && nandHas(q, cand),
-      );
-    const reaches = (group, [id, d]) =>
-      d === group.cands[0][1] &&
-      !group.cellIds.includes(id) &&
-      group.cands.every(([other]) => SEES_MATRIX[id * 81 + other] === 1);
+    const { candsOf, nandHas, tie, weak, reaches } = techniques._tlgNodeTools(
+      tlg,
+      pencils,
+    );
 
     for (const set of stemTruths) tlg.truth(set);
     const alsGroups = [...stemGroups];
@@ -585,27 +542,10 @@ Object.assign(techniques, {
       };
     };
 
-    const getClosestCells = (nodeA, nodeB) => {
-      let minDistance = Infinity;
-      let bestA = nodeA.cells[0];
-      let bestB = nodeB.cells[0];
-      for (const a of nodeA.cells) {
-        for (const b of nodeB.cells) {
-          const distance =
-            Math.abs(Math.floor(a / 9) - Math.floor(b / 9)) +
-            Math.abs((a % 9) - (b % 9));
-          if (distance < minDistance) {
-            minDistance = distance;
-            bestA = a;
-            bestB = b;
-          }
-        }
-      }
-      return [
-        [Math.floor(bestA / 9), bestA % 9],
-        [Math.floor(bestB / 9), bestB % 9],
-      ];
-    };
+    const getClosestCells = (nodeA, nodeB) =>
+      techniques
+        ._closestCells(nodeA.cells, nodeB.cells)
+        .map(techniques._idToCell);
 
     const groupNodes = new Map();
     const groupNode = (cells, digit) => {
@@ -1127,33 +1067,17 @@ Object.assign(techniques, {
         for (const fish of usedFishes) {
           colorCount++;
           const color = colorCodes[colorCount % colorCodes.length];
-          for (const id of fish.allCells) {
-            const r = Math.floor(id / 9);
-            const c = id % 9;
-            if (pencils[r][c].has(fish.d)) {
-              candidateMarks.push({
-                r,
-                c,
-                num: fish.d,
-                marker: "circle",
-                color,
-              });
-            }
-          }
+          candidateMarks.push(
+            ...techniques._fishCircleMarks(fish, color, pencils),
+          );
         }
 
         for (const guardian of usedGuardians) {
           colorCount++;
           const color = colorCodes[colorCount % colorCodes.length];
-          for (const [id, num] of guardian.baseCands) {
-            candidateMarks.push({
-              r: Math.floor(id / 9),
-              c: id % 9,
-              num,
-              marker: "circle",
-              color,
-            });
-          }
+          candidateMarks.push(
+            ...techniques._circleMarks(guardian.baseCands, color),
+          );
         }
 
         for (const path of chosenPaths) {
@@ -1222,15 +1146,7 @@ Object.assign(techniques, {
             style: "solid",
           });
         }
-        candidateMarks.push(
-          ...elims.map(({ r, c, num }) => ({
-            r,
-            c,
-            num,
-            marker: "slash",
-            color: 0,
-          })),
-        );
+        candidateMarks.push(...techniques._slashMarks(elims));
 
         const tlg = techniques._tlgStemBranches(
           pencils,

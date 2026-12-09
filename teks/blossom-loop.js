@@ -12,13 +12,7 @@ Object.assign(techniques, {
     const alsColorIndices = [6, 7, 2, 3, 4, 5, 8, 1];
     const cellColors = [];
     const candidateColors = [];
-    const candidateMarks = removals.map(({ r, c, num }) => ({
-      r,
-      c,
-      num,
-      marker: "slash",
-      color: 0,
-    }));
+    const candidateMarks = techniques._slashMarks(removals);
     const links = [];
     usedAlses.forEach((als, index) => {
       const color = alsColorIndices[index % alsColorIndices.length];
@@ -41,13 +35,7 @@ Object.assign(techniques, {
     usedFishes.forEach((fish, index) => {
       const color =
         alsColorIndices[(usedAlses.length + index) % alsColorIndices.length];
-      for (const id of fish.allCells) {
-        const r = Math.floor(id / 9);
-        const c = id % 9;
-        if (pencils[r][c].has(fish.d)) {
-          candidateMarks.push({ r, c, num: fish.d, marker: "circle", color });
-        }
-      }
+      candidateMarks.push(...techniques._fishCircleMarks(fish, color, pencils));
     });
 
     const seenGuardians = new Set();
@@ -64,15 +52,9 @@ Object.assign(techniques, {
             (usedAlses.length + usedFishes.length + guardianCount++) %
               alsColorIndices.length
           ];
-        for (const [id, num] of guardian.baseCands) {
-          candidateMarks.push({
-            r: Math.floor(id / 9),
-            c: id % 9,
-            num,
-            marker: "circle",
-            color,
-          });
-        }
+        candidateMarks.push(
+          ...techniques._circleMarks(guardian.baseCands, color),
+        );
       }
     }
 
@@ -93,22 +75,6 @@ Object.assign(techniques, {
     }
 
     const drawnGroupedNodeKeys = new Set();
-    const closest = (left, right) => {
-      let pair = [left.cells[0], right.cells[0]];
-      let distance = Infinity;
-      for (const x of left.cells) {
-        for (const y of right.cells) {
-          const next =
-            Math.abs(Math.floor(x / 9) - Math.floor(y / 9)) +
-            Math.abs((x % 9) - (y % 9));
-          if (next < distance) {
-            distance = next;
-            pair = [x, y];
-          }
-        }
-      }
-      return pair;
-    };
 
     paths.forEach((path, pathIndex) => {
       const isBurringLoop = pathIndex === 0;
@@ -161,7 +127,10 @@ Object.assign(techniques, {
       });
       for (let i = 0; i + 1 < path.length; i++) {
         if (i % 2 === 1 && getFishForLink(path[i], path[i + 1])) continue;
-        const [x, y] = closest(path[i], path[i + 1]);
+        const [x, y] = techniques._closestCells(
+          path[i].cells,
+          path[i + 1].cells,
+        );
         links.push({
           r1: Math.floor(x / 9),
           c1: x % 9,
@@ -194,15 +163,7 @@ Object.assign(techniques, {
   ) => {
     techniques._useSharedAICCache(board, pencils);
     const cache = techniques._aicCache;
-    if (cache.AllNodes.length === 0) {
-      const bitsets = techniques.buildCandidateBitsets(board, pencils);
-      const baseNodes = techniques.generateBasicNodesFromBitsets(bitsets);
-      for (const node of baseNodes) {
-        const key = `${node.digits.join(",")}_${node.cells.join(",")}`;
-        cache.NodeCache.set(key, node);
-        cache.AllNodes.push(node);
-      }
-    }
+    techniques._ensureBasicNodes(board, pencils);
 
     const allNodes = cache.AllNodes;
     const nodeCache = cache.NodeCache;
@@ -282,14 +243,7 @@ Object.assign(techniques, {
           (cells, digits) =>
             digits.length === 1
               ? getNode(cells, digits[0])
-              : (() => {
-                  const key = `${digits.join(",")}_${cells.join(",")}`;
-                  if (nodeCache.has(key)) return nodeCache.get(key);
-                  const node = new AICNode(cells, digits);
-                  nodeCache.set(key, node);
-                  allNodes.push(node);
-                  return node;
-                })(),
+              : techniques._aicNode(cache, cells, digits),
           cache.GuardianLinkRegistry,
           [cache.BilocationOrMap, cache.BivalueOrMap, cache.GroupedOrMap],
         );
@@ -429,6 +383,7 @@ Object.assign(techniques, {
         }
       }
 
+      const sharedHouses = techniques._sharedHouses;
       const nodeHouses = new Array(nodeCount);
       for (let index = 0; index < nodeCount; index++) {
         const node = allNodes[index];
@@ -437,27 +392,7 @@ Object.assign(techniques, {
           continue;
         }
         const cells = node.cells;
-        const firstRow = Math.floor(cells[0] / 9);
-        const firstColumn = cells[0] % 9;
-        const firstBox =
-          Math.floor(firstRow / 3) * 3 + Math.floor(firstColumn / 3);
-        let sameRow = true;
-        let sameColumn = true;
-        let sameBox = true;
-        for (let i = 1; i < cells.length; i++) {
-          const r = Math.floor(cells[i] / 9);
-          const c = cells[i] % 9;
-          if (r !== firstRow) sameRow = false;
-          if (c !== firstColumn) sameColumn = false;
-          if (Math.floor(r / 3) * 3 + Math.floor(c / 3) !== firstBox) {
-            sameBox = false;
-          }
-        }
-        const houses = [];
-        if (sameRow) houses.push(firstRow);
-        if (sameColumn) houses.push(9 + firstColumn);
-        if (sameBox) houses.push(18 + firstBox);
-        nodeHouses[index] = houses.map((house) => {
+        nodeHouses[index] = sharedHouses(cells).map((house) => {
           let mask = 0;
           for (const id of cells) {
             const r = Math.floor(id / 9);
@@ -627,10 +562,7 @@ Object.assign(techniques, {
       for (let digit = 1; digit <= 9; digit++) {
         for (let unit = 0; unit < 27; unit++) {
           const cells = [];
-          for (let id = 0; id < 81; id++) {
-            const part = Math.floor(id / 27);
-            const bit = id % 27;
-            if ((UNIT_BITSETS[unit][part] & (1 << bit)) === 0) continue;
+          for (const id of UNIT_IDS[unit]) {
             const r = Math.floor(id / 9);
             const c = id % 9;
             if (board[r][c] === 0 && pencils[r][c].has(digit)) cells.push(id);

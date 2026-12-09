@@ -31,39 +31,23 @@ Object.assign(techniques, {
     let SameDigits = bivalueOnly || useAlsXZ || endSameDigits;
 
     // 1. Initialize & Cache Base Nodes
-    if (cache.AllNodes.length === 0) {
-      const candidateBitsets = techniques.buildCandidateBitsets(board, pencils);
-      const baseNodes =
-        techniques.generateBasicNodesFromBitsets(candidateBitsets);
-      baseNodes.forEach((n) => {
-        const key = `${n.digits.join(",")}_${n.cells
-          .slice()
-          .sort((a, b) => a - b)
-          .join(",")}`;
-        cache.NodeCache.set(key, n);
-        cache.AllNodes.push(n);
-      });
-    }
+    techniques._ensureBasicNodes(board, pencils);
 
     const allNodes = cache.AllNodes;
-    const nodeCache = cache.NodeCache;
 
     let aicOrMap = new Map();
     allNodes.forEach((n) => aicOrMap.set(n, new Set()));
 
     const getNode = (cells, digits) => {
-      const dArr = Array.isArray(digits) ? digits : [digits];
-      const key = `${dArr.join(",")}_${cells
-        .slice()
-        .sort((a, b) => a - b)
-        .join(",")}`;
-      if (nodeCache.has(key)) return nodeCache.get(key);
-
-      const newNode = new AICNode(cells, dArr);
-      nodeCache.set(key, newNode);
-      allNodes.push(newNode);
-      aicOrMap.set(newNode, new Set()); // Important: Register immediately
-      return newNode;
+      const known = allNodes.length;
+      const node = techniques._aicNode(
+        cache,
+        cells,
+        Array.isArray(digits) ? digits : [digits],
+      );
+      // Important: Register immediately
+      if (allNodes.length !== known) aicOrMap.set(node, new Set());
+      return node;
     };
 
     // 2. Map Generation & Cache Hydration
@@ -643,29 +627,10 @@ Object.assign(techniques, {
         if (guardian) guardianLinks.push(guardian);
       }
       techniques._tlgGuardianLinks(logic, guardianLinks, pencils, board);
-      const candsOf = (node) => {
-        const cands = [];
-        for (const id of node.cells) {
-          for (const d of node.digits) {
-            if (pencils[Math.floor(id / 9)][id % 9].has(d)) cands.push([id, d]);
-          }
-        }
-        return cands;
-      };
-      const nandHas = (node, [id, d]) =>
-        (node.NandBitset[d - 1][CELL_PART[id]] & CELL_BIT[id]) !== 0;
-      const tie = (cand, node) =>
-        logic.connect([cand], candsOf(node), (other) => nandHas(node, other));
-      const weak = (p, q) =>
-        logic.connect(
-          candsOf(p),
-          candsOf(q),
-          (cand) => nandHas(p, cand) && nandHas(q, cand),
-        );
-      const reaches = (group, [id, d]) =>
-        d === group.cands[0][1] &&
-        !group.cellIds.includes(id) &&
-        group.cands.every(([other]) => SEES_MATRIX[id * 81 + other] === 1);
+      const { candsOf, nandHas, tie, weak, reaches } = techniques._tlgNodeTools(
+        logic,
+        pencils,
+      );
 
       const alsGroups = [];
       const ringFishNodes = [];
@@ -876,13 +841,7 @@ Object.assign(techniques, {
       });
 
       const cellColors = [];
-      const candidateMarks = removals.map(({ r, c, num }) => ({
-        r,
-        c,
-        num,
-        marker: "slash",
-        color: 0,
-      }));
+      const candidateMarks = techniques._slashMarks(removals);
       let colorCount = -1;
 
       if (useAls) {
@@ -899,19 +858,9 @@ Object.assign(techniques, {
         for (const fish of usedFishes) {
           colorCount++;
           const color = colorCodes[colorCount % colorCodes.length];
-          for (const id of fish.allCells) {
-            const r = Math.floor(id / 9);
-            const c = id % 9;
-            if (pencils[r][c].has(fish.d)) {
-              candidateMarks.push({
-                r,
-                c,
-                num: fish.d,
-                marker: "circle",
-                color,
-              });
-            }
-          }
+          candidateMarks.push(
+            ...techniques._fishCircleMarks(fish, color, pencils),
+          );
         }
       }
 
@@ -928,75 +877,21 @@ Object.assign(techniques, {
           seenPatterns.add(key);
           colorCount++;
           const color = colorCodes[colorCount % colorCodes.length];
-          for (const [id, num] of guardian.baseCands) {
-            candidateMarks.push({
-              r: Math.floor(id / 9),
-              c: id % 9,
-              num,
-              marker: "circle",
-              color,
-            });
-          }
+          candidateMarks.push(
+            ...techniques._circleMarks(guardian.baseCands, color),
+          );
         }
       }
 
       const links = [];
-      const getClosestCells = (nodeA, nodeB) => {
-        let minD = Infinity;
-        let bestA = nodeA.cells[0],
-          bestB = nodeB.cells[0];
-        for (const a of nodeA.cells) {
-          const ar = Math.floor(a / 9),
-            ac = a % 9;
-          for (const b of nodeB.cells) {
-            const br = Math.floor(b / 9),
-              bc = b % 9;
-            const distance = Math.abs(ar - br) + Math.abs(ac - bc);
-            if (distance < minD) {
-              minD = distance;
-              bestA = a;
-              bestB = b;
-            }
-          }
-        }
-        return [
-          [Math.floor(bestA / 9), bestA % 9],
-          [Math.floor(bestB / 9), bestB % 9],
-        ];
-      };
-      // Nearest cells first, then the same digit.
-      const pickEnds = (nodeA, nodeB) => {
-        let best = null;
-        for (const a of nodeA.cells) {
-          const ar = Math.floor(a / 9);
-          const ac = a % 9;
-          for (const da of nodeA.digits) {
-            if (!pencils[ar][ac].has(da)) continue;
-            for (const b of nodeB.cells) {
-              const br = Math.floor(b / 9);
-              const bc = b % 9;
-              for (const db of nodeB.digits) {
-                if (!pencils[br][bc].has(db)) continue;
-                const score =
-                  (Math.abs(ar - br) + Math.abs(ac - bc)) * 2 +
-                  (da === db ? 0 : 1);
-                if (!best || score < best.score) {
-                  best = {
-                    score,
-                    r1: ar,
-                    c1: ac,
-                    n1: da,
-                    r2: br,
-                    c2: bc,
-                    n2: db,
-                  };
-                }
-              }
-            }
-          }
-        }
-        return best;
-      };
+      const getClosestCells = (nodeA, nodeB) =>
+        techniques
+          ._closestCells(nodeA.cells, nodeB.cells)
+          .map(techniques._idToCell);
+      const pickEnds = (nodeA, nodeB) =>
+        techniques._pickLinkEnds(nodeA, nodeB, (id, digit) =>
+          pencils[Math.floor(id / 9)][id % 9].has(digit),
+        );
       const drawGroup = (node, idx) => {
         if (
           fishNodes.has(node) ||
@@ -1080,55 +975,7 @@ Object.assign(techniques, {
     };
 
     for (let cycle = 0; cycle < maxCycles; cycle++) {
-      let anyExpansion = false;
-
-      // Expand NAND links only from newly discovered OR nodes.
-      for (const A of interestedNodes) {
-        const nextFrontier = [];
-        const bits = A.OrNandBits;
-
-        for (const B of A.OrFrontier) {
-          for (const C of B.NandNodes) {
-            const word = C.index >>> 5;
-            const mask = 1 << (C.index & 31);
-            if ((bits[word] & mask) === 0) {
-              bits[word] |= mask;
-              nextFrontier.push(C);
-              anyExpansion = true;
-            }
-          }
-        }
-
-        A.OrNandFrontier = nextFrontier;
-      }
-
-      // Expand OR links only from newly discovered OR-NAND nodes. C.OrList is
-      // read live, so a node expanded earlier in this pass already contributes
-      // its new OR nodes, exactly as the Set version did.
-      for (const A of interestedNodes) {
-        const nextFrontier = [];
-        const bits = A.OrBits;
-        const orList = A.OrList;
-
-        for (const C of A.OrNandFrontier) {
-          const candidates = C.OrList;
-          for (let i = 0; i < candidates.length; i++) {
-            const D = candidates[i];
-            const word = D.index >>> 5;
-            const mask = 1 << (D.index & 31);
-            if ((bits[word] & mask) === 0) {
-              bits[word] |= mask;
-              orList.push(D);
-              nextFrontier.push(D);
-              anyExpansion = true;
-            }
-          }
-        }
-
-        A.OrFrontier = nextFrontier;
-      }
-
-      if (!anyExpansion) {
+      if (!techniques._expandAicClosure(interestedNodes)) {
         break;
       }
 

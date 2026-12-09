@@ -530,13 +530,7 @@ Object.assign(techniques, {
               },
               cellColors,
               candidateColors,
-              candidateMarks: uniqueElims.map(({ r, c, num }) => ({
-                r,
-                c,
-                num,
-                marker: "slash",
-                color: 0,
-              })),
+              candidateMarks: techniques._slashMarks(uniqueElims),
               links,
             },
             tlg: techniques._tlgColoring(
