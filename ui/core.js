@@ -155,7 +155,7 @@ function getDifficultyEngine() {
 /**
  * Renders what a technique result does, for the hint / solver / VAT messages.
  */
-function formatResultAction(result, separator = ", ") {
+function formatResultAction(result) {
   if (!result) return "";
 
   if (result.type === "place") {
@@ -173,7 +173,7 @@ function formatResultAction(result, separator = ", ") {
     groups.push(`${techniques._formatCellsRC(removalsByDigit.get(d))}<>${d}`);
   }
 
-  return groups.join(separator);
+  return groups.join(", ");
 }
 
 function isRatablePuzzle(puzzle) {
@@ -6551,7 +6551,7 @@ function groupVatHints(hints) {
 
   hints.forEach((item) => {
     // Format the action string to serve as part of the group key
-    const actionStr = formatResultAction(item.result, " | ");
+    const actionStr = formatResultAction(item.result);
     const displayName = item.result.hint?.name || item.tech.name;
 
     const groupKey = `${item.tech.id || item.tech.name}::${displayName}::${actionStr}`;
