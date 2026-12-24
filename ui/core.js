@@ -110,6 +110,8 @@ let highlightMode = "cell";
 // Solver logic switches; both default to off.
 let useAhsHls = false;
 let useDof2Fish = false;
+// Hint notation only; what the techniques find stays the same.
+let useAdvancedDetail = false;
 
 let solverSteps = [];
 let currentSolverStep = 0;
@@ -8213,6 +8215,7 @@ function applySolverLogicPreferences() {
   if (typeof techniques === "undefined") return;
   techniques._ahsUseHls = useAhsHls;
   techniques._aicUseDof2Fish = useDof2Fish;
+  techniques._advancedDetail = useAdvancedDetail;
   techniques._releaseAICCache();
   applyUniquenessGuardianFamilies();
 }
@@ -8223,6 +8226,11 @@ function loadSolverLogicPreferences() {
     localStorage,
     "sudokuUseDof2Fish",
     useDof2Fish,
+  );
+  useAdvancedDetail = readStoredBoolean(
+    localStorage,
+    "sudokuAdvancedDetail",
+    useAdvancedDetail,
   );
   applySolverLogicPreferences();
 }
@@ -8238,7 +8246,12 @@ function saveSolverLogicPreferences() {
     "sudokuUseDof2Fish",
     JSON.stringify(useDof2Fish),
   );
-  if (!wroteHls || !wroteFish) notifyStorageWriteFailed();
+  const wroteDetail = writeStoredText(
+    localStorage,
+    "sudokuAdvancedDetail",
+    JSON.stringify(useAdvancedDetail),
+  );
+  if (!wroteHls || !wroteFish || !wroteDetail) notifyStorageWriteFailed();
   applySolverLogicPreferences();
 }
 
@@ -9043,8 +9056,6 @@ function setPreferencesTab(name) {
       .getElementById(tab.getAttribute("aria-controls"))
       ?.classList.toggle("hidden", !isSelected);
   });
-  const resetButton = document.getElementById("pref-default-btn");
-  if (resetButton) resetButton.disabled = name === "lab";
   const scrollContainer = document.getElementById(
     "preferences-scroll-container",
   );
@@ -9085,6 +9096,10 @@ function openPreferencesModal() {
   }
   const dof2FishToggle = document.getElementById("dof2-fish-toggle");
   if (dof2FishToggle) dof2FishToggle.checked = useDof2Fish;
+  const advancedDetailToggle = document.getElementById(
+    "advanced-detail-toggle",
+  );
+  if (advancedDetailToggle) advancedDetailToggle.checked = useAdvancedDetail;
   setPreferencesTab("general");
 
   // Native overscroll handles bounce and momentum perfectly
@@ -9477,6 +9492,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (ahsHlsToggle) useAhsHls = ahsHlsToggle.checked;
       const dof2FishToggle = document.getElementById("dof2-fish-toggle");
       if (dof2FishToggle) useDof2Fish = dof2FishToggle.checked;
+      const advancedDetailToggle = document.getElementById(
+        "advanced-detail-toggle",
+      );
+      if (advancedDetailToggle) {
+        useAdvancedDetail = advancedDetailToggle.checked;
+      }
       saveSolverLogicPreferences();
       updateControls();
       renderPuzzleLevelLabel();
@@ -9568,6 +9589,13 @@ document.addEventListener("DOMContentLoaded", () => {
         useAhsHls = false;
         useDof2Fish = false;
         saveSolverLogicPreferences();
+      }
+      if (resetsGroup("advanced-detail-toggle")) {
+        useAdvancedDetail = false;
+        saveSolverLogicPreferences();
+        // Steps already found keep the notation they were written in.
+        if (isSolverMode) exitSolverMode();
+        techniqueResultCache.clear();
       }
 
       updateControls();

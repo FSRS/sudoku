@@ -260,22 +260,6 @@ const TLG = (() => {
     return `${set.digit}${KIND_LETTER[set.kind]}${set.index + 1}`;
   }
 
-  function formatSetGroup(sets) {
-    const groups = new Map();
-    for (const set of sets) {
-      const key =
-        set.kind === "cell"
-          ? `n${(set.cell % 9) + 1}`
-          : `${KIND_LETTER[set.kind]}${set.index + 1}`;
-      const head = set.kind === "cell" ? Math.floor(set.cell / 9) + 1 : set.digit;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(head);
-    }
-    return [...groups]
-      .map(([key, heads]) => `${heads.sort((a, b) => a - b).join("")}${key}`)
-      .join(" ");
-  }
-
   function roleLabel(setRole) {
     return setRole === "truth" ? t("tlg_role_truth") : t("tlg_role_link");
   }
@@ -1431,7 +1415,7 @@ const TLG = (() => {
       "tlg_sets_empty",
     );
     $("tlg-set-summary").textContent = state.sets.length
-      ? `T: ${formatSetGroup(truths) || "-"} / L: ${formatSetGroup(links) || "-"}`
+      ? techniques._formatTruthLinkSets({ truths, links })
       : "";
     $("tlg-clear-all").disabled =
       aurMarkCount() === 0 &&

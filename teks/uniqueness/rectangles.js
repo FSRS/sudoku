@@ -566,6 +566,19 @@ Object.assign(techniques, {
         ),
         tlg: logic.logic(),
       };
+      if (techniques._advancedDetail) {
+        techniques._applyGuardianWingEureka(resultObj, pencils, {
+          kind: avoidable ? "AR" : "UR",
+          body: proof.cells,
+          digits: [proof.d1, proof.d2],
+          wings: proof.branches,
+          wingDigits: proof.extraDigits,
+          z: proof.pivotDigit,
+          guardians: proof.extraDigits.map((digit) =>
+            proof.cells.filter(([r, c]) => pencils[r][c].has(digit)),
+          ),
+        });
+      }
       if (!findAll) return resultObj;
       results.push(resultObj);
     }

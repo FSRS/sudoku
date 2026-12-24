@@ -110,6 +110,22 @@ Object.assign(techniques, {
                 },
                 tlg: tlg.logic(),
               };
+              if (techniques._advancedDetail) {
+                const loc = techniques._formatAicLocation;
+                techniques._applyEureka(
+                  res,
+                  `(${z}=${x})${loc([wing1Id])}-(${x}=${y})${loc([pivotId])}-(${y}=${z})${loc([wing2Id])}`,
+                  [
+                    { cells: [wing1Id], digits: [z] },
+                    { cells: [wing1Id], digits: [x] },
+                    { cells: [pivotId], digits: [x] },
+                    { cells: [pivotId], digits: [y] },
+                    { cells: [wing2Id], digits: [y] },
+                    { cells: [wing2Id], digits: [z] },
+                  ],
+                  { state: 2 },
+                );
+              }
               if (!findAll) return res;
               results.push(res);
             }
@@ -252,6 +268,33 @@ Object.assign(techniques, {
               },
               tlg: tlg.logic(),
             };
+            if (techniques._advancedDetail) {
+              // One wing always shares the pivot's box; those two are the ALS.
+              const boxFirst = boxOf(wing1.r, wing1.c) === boxOf(pivot.r, pivot.c);
+              const [boxId, lineId, d] = boxFirst
+                ? [wing1Id, wing2Id, y]
+                : [wing2Id, wing1Id, x];
+              const als = [pivotId, boxId].sort((p, q) => p - q);
+              const loc = techniques._formatAicLocation;
+              techniques._applyEureka(
+                resultObj,
+                `(${z}=${d})${loc([lineId])}-(${d}=${z})${loc(als, true)}`,
+                [
+                  { cells: [lineId], digits: [z] },
+                  { cells: [lineId], digits: [d] },
+                  { cells: [pivotId], digits: [d] },
+                  { cells: als, digits: [z] },
+                ],
+                {
+                  cellColors: als.map((id) => ({
+                    r: Math.floor(id / 9),
+                    c: id % 9,
+                    color: 6,
+                    mode: "add",
+                  })),
+                },
+              );
+            }
             if (!findAll) return resultObj;
             results.push(resultObj);
           }
@@ -424,6 +467,22 @@ Object.assign(techniques, {
             },
             tlg: tlg.logic(),
           };
+          if (techniques._advancedDetail) {
+            const loc = techniques._formatAicLocation;
+            const toIds = (cells) => cells.map(([r, c]) => r * 9 + c);
+            techniques._applyEureka(
+              res,
+              `(${elimDigit}=${linkDigit})${loc([cell1.id])}-${linkStr1}=${linkStr2}-(${linkDigit}=${elimDigit})${loc([cell2.id])}`,
+              [
+                { cells: [cell1.id], digits: [elimDigit] },
+                { cells: [cell1.id], digits: [linkDigit] },
+                { cells: toIds(group1), digits: [linkDigit] },
+                { cells: toIds(group2), digits: [linkDigit] },
+                { cells: [cell2.id], digits: [linkDigit] },
+                { cells: [cell2.id], digits: [elimDigit] },
+              ],
+            );
+          }
 
           if (!findAll) return res;
           results.push(res);

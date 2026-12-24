@@ -383,6 +383,14 @@ Object.assign(techniques, {
         addLogic(logic);
         result.tlg = logic.logic();
       }
+      if (techniques._advancedDetail && extra?.wings) {
+        techniques._applyGuardianWingEureka(result, pencils, {
+          kind: nameKey.split("_")[1],
+          body,
+          digits,
+          ...extra,
+        });
+      }
       if (!findAll) return result;
       results.push(result);
       return null;
@@ -763,7 +771,12 @@ Object.assign(techniques, {
                 br + 1,
                 bc + 1,
               ),
-              { wings: [wingA, wingB] },
+              {
+                wings: [wingA, wingB],
+                wingDigits: [d1, d2],
+                z,
+                guardians: [guardians1, guardians2],
+              },
               family,
               (logic) => {
                 const wingCands = [];

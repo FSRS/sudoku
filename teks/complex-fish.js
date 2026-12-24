@@ -142,21 +142,12 @@ Object.assign(techniques, {
         );
       };
 
-      const formatUnits = (selectedUnits) => {
-        const r = [],
-          c = [],
-          b = [];
-        selectedUnits.forEach((unit) => {
-          if (unit.type === U_ROW) r.push(unit.index + 1);
-          else if (unit.type === U_COL) c.push(unit.index + 1);
-          else if (unit.type === U_BOX) b.push(unit.index + 1);
-        });
-        let str = "";
-        if (r.length > 0) str += "r" + r.sort((x, y) => x - y).join("");
-        if (c.length > 0) str += "c" + c.sort((x, y) => x - y).join("");
-        if (b.length > 0) str += "b" + b.sort((x, y) => x - y).join("");
-        return str;
-      };
+      const uTypeToName = (type) =>
+        type === U_ROW ? "row" : type === U_COL ? "col" : "box";
+      const formatUnits = (units) =>
+        techniques._formatHouses(
+          units.map(({ type, index }) => ({ kind: uTypeToName(type), index })),
+        );
 
       const formatFins = (mask) =>
         getBits(mask)
@@ -192,8 +183,6 @@ Object.assign(techniques, {
           detailStr += t("teks_fin", formatFins(allFinsMask));
         }
 
-        const uTypeToName = (type) =>
-          type === U_ROW ? "row" : type === U_COL ? "col" : "box";
         const baseCells = baseUnits.flatMap((unit) =>
           techniques._getUnitCells(uTypeToName(unit.type), unit.index),
         );
@@ -217,6 +206,7 @@ Object.assign(techniques, {
           for (const target of tlg.targets) tlg.link([[finId, num], target]);
         }
 
+        const logic = tlg.logic();
         return {
           change: true,
           type: "remove",
@@ -224,7 +214,9 @@ Object.assign(techniques, {
           hint: {
             name: fishName,
             mainInfo: t("teks_fish_digit", num),
-            detail: detailStr,
+            detail: techniques._advancedDetail
+              ? techniques._formatFishSets(num, logic)
+              : detailStr,
           },
           visualPlan: {
             highlight: { digit: num, state: 1 },
@@ -274,7 +266,7 @@ Object.assign(techniques, {
               ...techniques._slashMarks(elims),
             ],
           },
-          tlg: tlg.logic(),
+          tlg: logic,
         };
       };
 

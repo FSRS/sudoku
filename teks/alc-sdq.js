@@ -257,6 +257,11 @@ Object.assign(techniques, {
                     },
                     tlg: tlg.logic(),
                   };
+                  if (techniques._advancedDetail) {
+                    resultObj.hint.detail = techniques._formatTruthLinkSets(
+                      resultObj.tlg,
+                    );
+                  }
                   if (!findAll) return resultObj;
                   results.push(resultObj);
                 }
@@ -551,6 +556,11 @@ Object.assign(techniques, {
                         },
                         tlg: tlg.logic(),
                       };
+                      if (techniques._advancedDetail) {
+                        resultObj.hint.detail = techniques._formatTruthLinkSets(
+                          resultObj.tlg,
+                        );
+                      }
                       if (!findAll) return resultObj;
                       results.push(resultObj);
                     }

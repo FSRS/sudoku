@@ -826,19 +826,19 @@ Object.assign(techniques, {
           }
         }
       });
-      path.forEach((node, idx) => {
-        if (fishNodes.has(node) || ahsGateNodes.has(node)) return;
-        const color = idx % 2 === 0 ? 5 : 4;
-        for (const id of node.cells) {
-          const r = Math.floor(id / 9);
-          const c = id % 9;
-          for (const num of node.digits) {
-            if (pencils[r][c].has(num)) {
-              candidateColors.push({ r, c, num, color });
-            }
-          }
-        }
-      });
+      const { candidateColors: nodeColors, links } = techniques._chainVisuals(
+        path,
+        {
+          isRing,
+          hasCandidate: (id, digit) =>
+            pencils[Math.floor(id / 9)][id % 9].has(digit),
+          hideNode: (node) => fishNodes.has(node) || ahsGateNodes.has(node),
+          hideStrong: (u, v) =>
+            (useFish && activeFishLinkRegistry.get(u)?.get(v)) ||
+            getAhsForLink(u, v),
+        },
+      );
+      candidateColors.push(...nodeColors);
 
       const cellColors = [];
       const candidateMarks = techniques._slashMarks(removals);
@@ -880,73 +880,6 @@ Object.assign(techniques, {
           candidateMarks.push(
             ...techniques._circleMarks(guardian.baseCands, color),
           );
-        }
-      }
-
-      const links = [];
-      const getClosestCells = (nodeA, nodeB) =>
-        techniques
-          ._closestCells(nodeA.cells, nodeB.cells)
-          .map(techniques._idToCell);
-      const pickEnds = (nodeA, nodeB) =>
-        techniques._pickLinkEnds(nodeA, nodeB, (id, digit) =>
-          pencils[Math.floor(id / 9)][id % 9].has(digit),
-        );
-      const drawGroup = (node, idx) => {
-        if (
-          fishNodes.has(node) ||
-          ahsGateNodes.has(node) ||
-          node.cells.length < 2
-        )
-          return;
-        const color = idx % 2 === 0 ? 5 : 4;
-        for (let i = 0; i < node.cells.length - 1; i++) {
-          links.push({
-            r1: Math.floor(node.cells[i] / 9),
-            c1: node.cells[i] % 9,
-            n1: node.digits[0],
-            r2: Math.floor(node.cells[i + 1] / 9),
-            c2: node.cells[i + 1] % 9,
-            n2: node.digits[0],
-            color,
-            style: "solid",
-          });
-        }
-      };
-
-      for (let i = 0; i < fullVisualChain.length - 1; i++) {
-        const u = fullVisualChain[i];
-        const v = fullVisualChain[i + 1];
-        if (i === 0) drawGroup(u, 0);
-        if (i < path.length) drawGroup(v, (i + 1) % path.length);
-
-        const skipLine =
-          (useFish && i % 2 === 0 && activeFishLinkRegistry.get(u)?.get(v)) ||
-          (i % 2 === 0 && getAhsForLink(u, v));
-        if (!skipLine && (u.digits.length > 1 || v.digits.length > 1)) {
-          const ends = pickEnds(u, v);
-          links.push({
-            r1: ends.r1,
-            c1: ends.c1,
-            n1: ends.n1,
-            r2: ends.r2,
-            c2: ends.c2,
-            n2: ends.n2,
-            color: 0,
-            style: i % 2 === 0 ? "solid" : "dash",
-          });
-        } else if (!skipLine) {
-          const [cA, cB] = getClosestCells(u, v);
-          links.push({
-            r1: cA[0],
-            c1: cA[1],
-            n1: u.digits[0],
-            r2: cB[0],
-            c2: cB[1],
-            n2: v.digits[0],
-            color: 0,
-            style: i % 2 === 0 ? "solid" : "dash",
-          });
         }
       }
 

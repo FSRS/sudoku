@@ -1015,6 +1015,9 @@ Object.assign(techniques, {
               })),
             ),
           };
+          if (techniques._advancedDetail) {
+            res.hint.detail = techniques._formatFishSets(num, res.tlg);
+          }
           if (!findAll) return res;
           results.push(res);
         }
@@ -1230,6 +1233,9 @@ Object.assign(techniques, {
               ],
             ),
           };
+          if (techniques._advancedDetail) {
+            resultObj.hint.detail = techniques._formatFishSets(num, resultObj.tlg);
+          }
           if (!findAll) return resultObj;
           results.push(resultObj);
         }

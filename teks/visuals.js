@@ -124,6 +124,122 @@ Object.assign(techniques, {
     return best;
   },
 
+  // The colours and lines of a chain whose nodes { cells, digits } alternate
+  // strong and weak links. A hidden node or strong link is drawn by its caller.
+  _chainVisuals: (
+    nodes,
+    {
+      isRing = false,
+      hasCandidate = () => true,
+      hideNode = () => false,
+      hideStrong = () => false,
+    } = {},
+  ) => {
+    const candidateColors = [];
+    const links = [];
+    const addLink = (r1, c1, n1, r2, c2, n2, color, style) =>
+      links.push({ r1, c1, n1, r2, c2, n2, color, style });
+
+    nodes.forEach((node, idx) => {
+      if (hideNode(node)) return;
+      const color = idx % 2 === 0 ? 5 : 4;
+      for (const id of node.cells) {
+        const [r, c] = techniques._idToCell(id);
+        for (const num of node.digits) {
+          if (hasCandidate(id, num)) candidateColors.push({ r, c, num, color });
+        }
+      }
+    });
+
+    const drawGroup = (node, idx) => {
+      if (hideNode(node)) return;
+      const color = idx % 2 === 0 ? 5 : 4;
+      const digit = node.digits[0];
+      for (let i = 0; i < node.cells.length - 1; i++) {
+        const [r1, c1] = techniques._idToCell(node.cells[i]);
+        const [r2, c2] = techniques._idToCell(node.cells[i + 1]);
+        addLink(r1, c1, digit, r2, c2, digit, color, "solid");
+      }
+    };
+
+    const chain = isRing ? [...nodes, nodes[0]] : nodes;
+    for (let i = 0; i < chain.length - 1; i++) {
+      const u = chain[i];
+      const v = chain[i + 1];
+      if (i === 0) drawGroup(u, 0);
+      drawGroup(v, (i + 1) % nodes.length);
+      if (i % 2 === 0 && hideStrong(u, v)) continue;
+      const style = i % 2 === 0 ? "solid" : "dash";
+      if (u.digits.length > 1 || v.digits.length > 1) {
+        const ends = techniques._pickLinkEnds(u, v, hasCandidate);
+        addLink(ends.r1, ends.c1, ends.n1, ends.r2, ends.c2, ends.n2, 0, style);
+      } else {
+        const [[r1, c1], [r2, c2]] = techniques
+          ._closestCells(u.cells, v.cells)
+          .map(techniques._idToCell);
+        addLink(r1, c1, u.digits[0], r2, c2, v.digits[0], 0, style);
+      }
+    }
+    return { candidateColors, links };
+  },
+
+  // Rewrites a result as the chain its Eureka text spells out.
+  _applyEureka: (
+    result,
+    eureka,
+    nodes,
+    { state = 0, cellColors = [], marks = [] } = {},
+  ) => {
+    result.hint.mainInfo = t("teks_start_with", eureka.split("-")[0]);
+    result.hint.detail = eureka;
+    result.visualPlan = {
+      highlight: { digit: null, state },
+      cellColors,
+      ...techniques._chainVisuals(nodes),
+      candidateMarks: [...techniques._slashMarks(result.cells), ...marks],
+    };
+  },
+
+  // A deadly pattern whose guardians, one digit each, meet the two wings.
+  _applyGuardianWingEureka: (
+    result,
+    pencils,
+    { kind, body, digits, wings, wingDigits, z, guardians },
+  ) => {
+    const toId = ([r, c]) => r * 9 + c;
+    const [a, b] = wings.map(toId);
+    const [da, db] = wingDigits;
+    const [ga, gb] = guardians.map((cells) => cells.map(toId));
+    const link = techniques._formatGuardianLink(
+      { cells: ga, digits: [da] },
+      { cells: gb, digits: [db] },
+      { kind, cells: body.map(toId) },
+    );
+    const loc = techniques._formatAicLocation;
+    techniques._applyEureka(
+      result,
+      `(${z}=${da})${loc([a])}-${link}-(${db}=${z})${loc([b])}`,
+      [
+        { cells: [a], digits: [z] },
+        { cells: [a], digits: [da] },
+        { cells: ga, digits: [da] },
+        { cells: gb, digits: [db] },
+        { cells: [b], digits: [db] },
+        { cells: [b], digits: [z] },
+      ],
+      {
+        marks: techniques._circleMarks(
+          body.flatMap(([r, c]) =>
+            digits
+              .filter((d) => pencils[r][c].has(d))
+              .map((d) => [r * 9 + c, d]),
+          ),
+          6,
+        ),
+      },
+    );
+  },
+
   _buildSingleDigitChainVisualPlan: (
     digit,
     nodes,

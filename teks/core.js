@@ -221,6 +221,9 @@ class AICNode {
 const techniques = {};
 
 Object.assign(techniques, {
+  // Lab option: hints in Eureka notation, Sue de Coq as Truths and Links.
+  _advancedDetail: false,
+
   _templatingCache: null,
 
   _getBoxIndex: (r, c) => boxOf(r, c),
@@ -647,6 +650,41 @@ Object.assign(techniques, {
       });
     return { truths: unique(truths), links: unique(links) };
   },
+
+  // Houses by kind, e.g. "c37b4".
+  _formatHouses: (sets) =>
+    ["row", "col", "box"]
+      .map((kind) => {
+        const lines = sets
+          .filter((set) => set.kind === kind)
+          .map((set) => set.index + 1)
+          .sort((a, b) => a - b);
+        return lines.length > 0 ? kind[0] + lines.join("") : "";
+      })
+      .join(""),
+
+  // Every base and every cover the fish needs, the fins' houses included.
+  _formatFishSets: (digit, { truths, links }) =>
+    `(${digit})(${techniques._formatHouses(truths)}\\${techniques._formatHouses(links)})`,
+
+  // Sets sharing a house are joined, e.g. "48r3" (manual.md 4.5).
+  _formatSetGroup: (sets) => {
+    const groups = new Map();
+    for (const set of sets) {
+      const [head, house] =
+        set.kind === "cell"
+          ? [Math.floor(set.cell / 9) + 1, `n${(set.cell % 9) + 1}`]
+          : [set.digit, `${set.kind[0]}${set.index + 1}`];
+      if (!groups.has(house)) groups.set(house, []);
+      groups.get(house).push(head);
+    }
+    return [...groups]
+      .map(([house, heads]) => heads.sort((a, b) => a - b).join("") + house)
+      .join(" ");
+  },
+
+  _formatTruthLinkSets: ({ truths, links }) =>
+    `T: ${techniques._formatSetGroup(truths) || "-"} / L: ${techniques._formatSetGroup(links) || "-"}`,
 
   _tlgBuilder: (removals = []) => {
     const setKey = techniques._tlgSetKey;

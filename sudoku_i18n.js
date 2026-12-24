@@ -208,6 +208,7 @@ const TRANSLATIONS = {
     pref_discord_grid: "Initial Grid in Discord Copy",
     pref_discord_grid_tooltip:
       "When you copy your result in Discord format, appends the initial grid drawn with emoji.",
+    pref_advanced_detail: "Advanced Detail",
     batch_open: "Batch Rating",
     batch_title: "Batch Rating",
     batch_help:
@@ -1349,6 +1350,7 @@ const TRANSLATIONS = {
     pref_discord_grid: "디스코드 복사에 초기 퍼즐 포함",
     pref_discord_grid_tooltip:
       "퍼즐을 완료한 뒤 디스코드 포맷으로 복사할 때 초기 퍼즐을 이모지로 덧붙입니다.",
+    pref_advanced_detail: "고급 표기",
     batch_open: "일괄 난이도 측정",
     batch_title: "일괄 난이도 측정",
     batch_help:

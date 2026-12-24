@@ -206,19 +206,14 @@
         `(${z}=${x})${getLoc([a])}-(${x}=${z})${getLoc(als.cells, preferBox)}` +
         (ring ? "-" : "");
       const nodes = [
-        { cells: [a], digit: z },
-        { cells: [a], digit: x },
-        { cells: holders(als, x), digit: x },
-        { cells: holders(als, z), digit: z },
+        { cells: [a], digits: [z] },
+        { cells: [a], digits: [x] },
+        { cells: holders(als, x), digits: [x] },
+        { cells: holders(als, z), digits: [z] },
       ];
 
-      const candidateColors = [];
-      nodes.forEach((node, idx) => {
-        const color = idx % 2 === 0 ? 5 : 4;
-        for (const id of node.cells) {
-          const [r, c] = toRC(id);
-          candidateColors.push({ r, c, num: node.digit, color });
-        }
+      const { candidateColors, links } = techniques._chainVisuals(nodes, {
+        isRing: ring,
       });
       const cellColors = als.cells.map((id) => {
         const [r, c] = toRC(id);
@@ -243,46 +238,6 @@
           [target],
           d === x || d === z ? [[a, d], ...alsCands(d)] : alsCands(d),
         );
-      }
-
-      const links = [];
-      const closestCells = (nodeA, nodeB) =>
-        techniques._closestCells(nodeA.cells, nodeB.cells).map(toRC);
-      const drawGroup = (node, idx) => {
-        if (node.cells.length < 2) return;
-        const color = idx % 2 === 0 ? 5 : 4;
-        for (let i = 0; i < node.cells.length - 1; i++) {
-          const [r1, c1] = toRC(node.cells[i]);
-          const [r2, c2] = toRC(node.cells[i + 1]);
-          links.push({
-            r1,
-            c1,
-            n1: node.digit,
-            r2,
-            c2,
-            n2: node.digit,
-            color,
-            style: "solid",
-          });
-        }
-      };
-      const chain = ring ? [...nodes, nodes[0]] : nodes;
-      for (let i = 0; i < chain.length - 1; i++) {
-        const u = chain[i];
-        const v = chain[i + 1];
-        if (i === 0) drawGroup(u, 0);
-        if (i < nodes.length) drawGroup(v, (i + 1) % nodes.length);
-        const [cA, cB] = closestCells(u, v);
-        links.push({
-          r1: cA[0],
-          c1: cA[1],
-          n1: u.digit,
-          r2: cB[0],
-          c2: cB[1],
-          n2: v.digit,
-          color: 0,
-          style: i % 2 === 0 ? "solid" : "dash",
-        });
       }
 
       return {
