@@ -1844,6 +1844,47 @@
       return { items: chosen, removals, key };
     };
 
+    // Pairs of ends are tried in node order, so a chain through a candidate it
+    // removes may hide a shorter one with the same eliminations.
+    const findShorterChain = (inst) => {
+      const { removals } = inst;
+      const holds = (bits, { r, c, num }) => {
+        const id = r * 9 + c;
+        return (bits[num - 1][CELL_PART[id]] & CELL_BIT[id]) !== 0;
+      };
+      if (
+        !removals.some((el) =>
+          inst.items.some((item) => holds(item.NodeBitset, el)),
+        )
+      ) {
+        return inst;
+      }
+
+      let best = inst;
+      for (const A of interestedNodes) {
+        const sa = unionSideOf(A);
+        const seenByA = removals.map((el) => holds(sa.nand, el));
+        if (!seenByA.includes(true)) continue;
+        for (const D of A.OrList) {
+          if (D.index <= A.index) continue;
+          // One end forbids each removal by itself, and both forbid one.
+          const sd = unionSideOf(D);
+          let shared = false;
+          const covered = removals.every((el, i) => {
+            const seenByD = holds(sd.nand, el);
+            if (seenByA[i] && seenByD) shared = true;
+            return seenByA[i] || seenByD;
+          });
+          if (!covered || !shared) continue;
+          const maxNodes = best.items.length - 2;
+          const path = startPath(A, D, maxNodes, "chain").next(false);
+          const shorter = path ? instantiate(path, false) : null;
+          if (shorter && shorter.key === inst.key) best = shorter;
+        }
+      }
+      return best;
+    };
+
     // --- presentation ---
     const getLoc = techniques._formatAicLocation;
     const showHls = techniques._ahsEurekaHlsTag;
@@ -1890,11 +1931,16 @@
           .filter((id) => has(candBits[d - 1], id))
           .map((id) => [id, d]);
       const candsOf = (item) => item.digits.flatMap((d) => posOf(item, d));
-      const addAhs = (ahs) => {
+      // An HLS is locked by the links on its own cells; a plain node gets the
+      // link of its weak inference instead.
+      const addAhs = (ahs, u, v) => {
         for (const digit of maskDigits(ahs.digitMask)) {
           tlg.truth({ kind: ahs.type, index: ahs.index, digit });
         }
-        for (const cell of ahs.cellIds) tlg.linkSet({ kind: "cell", cell });
+        const onLink = [u, v].flatMap((item) => (item.isHls ? [] : item.cells));
+        for (const cell of ahs.cellIds) {
+          if (!onLink.includes(cell)) tlg.linkSet({ kind: "cell", cell });
+        }
       };
       const kill = (item, z) => {
         const carries = (other) => forbids(item, other);
@@ -1919,6 +1965,13 @@
             (z) => forbids(x, z) && forbids(y, z),
           );
           return;
+        }
+        // An HLS bars a plain node digit by digit, but a ring also needs the
+        // node to hold one digit only.
+        if (isRing) {
+          for (const item of [x, y]) {
+            if (!item.isHls && item.digits.length > 1) tlg.link(candsOf(item));
+          }
         }
         if (nodeForbidden(y, x.side)) {
           for (const z of candsOf(y)) kill(x, z);
@@ -1945,7 +1998,9 @@
       };
       const extend = (end, mate, z) => {
         const ahs = gateAhs(end, mate);
-        addAhs(ahs);
+        addAhs(ahs, end, mate);
+        const endCands = candsOf(end);
+        if (!end.isHls && endCands.length > 1) tlg.link(endCands);
         ahs.cellNodes.forEach((node, i) => {
           if (mate.cells.includes(ahs.cellIds[i])) return;
           if (!has(node.NandBitset[z[1] - 1], z[0])) return;
@@ -1968,7 +2023,7 @@
               }
             });
           }
-          addAhs(ahs);
+          addAhs(ahs, u, v);
         } else {
           tlg.truth(
             techniques._tlgExactHouse(
@@ -2367,7 +2422,7 @@
           const res = buildResult(
             inst.removals,
             techniqueName,
-            inst.items,
+            findShorterChain(inst).items,
             false,
           );
           if (!findAll) {

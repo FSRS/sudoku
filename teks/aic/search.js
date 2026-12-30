@@ -560,6 +560,91 @@ Object.assign(techniques, {
       );
     };
 
+    const widenChainRemovals = (path, endRemovals) => {
+      const first = path[0];
+      const last = path[path.length - 1];
+      let removals = endRemovals;
+      if (useAhs) {
+        const extFirst = ahsChainEndNand(first, path[1]);
+        const extLast = ahsChainEndNand(last, path[path.length - 2]);
+        if (extFirst || extLast) {
+          const more = endRemovals.slice();
+          if (extLast) {
+            more.push(
+              ...extractRemovals(
+                techniques.getBitsetIntersection(first.NandBitset, extLast)
+                  .intersection,
+              ),
+            );
+          }
+          if (extFirst) {
+            more.push(
+              ...extractRemovals(
+                techniques.getBitsetIntersection(extFirst, last.NandBitset)
+                  .intersection,
+              ),
+            );
+          }
+          removals = canonicalRemovalPack(more).removals;
+        }
+      }
+      if (useAls) {
+        const wide = canonicalRemovalPack([
+          ...removals,
+          ...alsChainEndRemovals(path),
+        ]);
+        if (wide.removals.length > removals.length) removals = wide.removals;
+      }
+      return removals;
+    };
+
+    // Pairs of ends are tried in node order, so a chain through a candidate it
+    // removes may hide a shorter one with the same eliminations.
+    const findShorterChain = (path, removals) => {
+      const cannibalized = removals.some(({ r, c, num }) =>
+        path.some(
+          (node) => node.digits.includes(num) && node.cells.includes(r * 9 + c),
+        ),
+      );
+      if (!cannibalized) return path;
+
+      const { key } = canonicalRemovalPack(removals);
+      const forbids = (node, { r, c, num }) => {
+        const id = r * 9 + c;
+        return (node.NandBitset[num - 1][CELL_PART[id]] & CELL_BIT[id]) !== 0;
+      };
+      let best = path;
+      let bestEndsKey = null;
+      for (const A of interestedNodes) {
+        const seenByA = removals.filter((el) => forbids(A, el));
+        if (seenByA.length === 0) continue;
+        for (const D of A.OrList) {
+          if (D.index <= A.index) continue;
+          if (SameDigits && A.digits[0] !== D.digits[0]) continue;
+          // What the two ends remove by themselves has to be among the
+          // removals; only an ALS or AHS end adds to it.
+          const shared = seenByA.filter((el) => forbids(D, el)).length;
+          if (shared === 0) continue;
+          if (!useAls && !useAhs && shared !== removals.length) continue;
+          const ends = canonicalRemovalPack(
+            extractRemovals(
+              techniques.getBitsetIntersection(A.NandBitset, D.NandBitset)
+                .intersection,
+            ),
+          );
+          if (ends.removals.length !== shared) continue;
+          const shorter = findAICPath(A, D, best.length - 2, "chain");
+          if (!shorter) continue;
+          const wide = widenChainRemovals(shorter, ends.removals);
+          if (canonicalRemovalPack(wide).key !== key) continue;
+          best = shorter;
+          bestEndsKey = JSON.stringify(ends.removals);
+        }
+      }
+      if (bestEndsKey) stringifiedFoundRemovals.add(bestEndsKey);
+      return best;
+    };
+
     const getLoc = techniques._formatAicLocation;
     const getFishLoc = techniques._formatFishNodeLocation;
 
@@ -649,6 +734,7 @@ Object.assign(techniques, {
             }
           }
           for (const id of ahs.cellIds) {
+            if (id === u.cells[0] || id === v.cells[0]) continue;
             logic.linkSet({ kind: "cell", cell: id });
           }
         } else if (als) {
@@ -721,6 +807,8 @@ Object.assign(techniques, {
             }
             const ahs = getAhsForLink(end, mate);
             if (!ahs) continue;
+            const endCands = candsOf(end);
+            if (endCands.length > 1) logic.link(endCands);
             ahs.cellNodes.forEach((node, k) => {
               if (ahs.cellIds[k] !== mate.cells[0] && nandHas(node, cand)) {
                 tie(cand, node);
@@ -1240,47 +1328,17 @@ Object.assign(techniques, {
 
                 stringifiedFoundRemovals.add(removalsKey);
 
-                let chainRemovals = aicRemovals;
-                if (useAhs) {
-                  const extA = ahsChainEndNand(A, path[1]);
-                  const extD = ahsChainEndNand(D, path[path.length - 2]);
-                  if (extA || extD) {
-                    const more = aicRemovals.slice();
-                    if (extD) {
-                      more.push(
-                        ...extractRemovals(
-                          techniques.getBitsetIntersection(A.NandBitset, extD)
-                            .intersection,
-                        ),
-                      );
-                    }
-                    if (extA) {
-                      more.push(
-                        ...extractRemovals(
-                          techniques.getBitsetIntersection(extA, D.NandBitset)
-                            .intersection,
-                        ),
-                      );
-                    }
-                    chainRemovals = canonicalRemovalPack(more).removals;
-                  }
-                }
-                if (useAls) {
-                  const wide = canonicalRemovalPack([
-                    ...chainRemovals,
-                    ...alsChainEndRemovals(path),
-                  ]);
-                  if (wide.removals.length > chainRemovals.length) {
-                    if (stringifiedFoundRemovals.has(wide.key)) continue;
-                    stringifiedFoundRemovals.add(wide.key);
-                    chainRemovals = wide.removals;
-                  }
+                const chainRemovals = widenChainRemovals(path, aicRemovals);
+                if (useAls && chainRemovals.length > aicRemovals.length) {
+                  const { key: wideKey } = canonicalRemovalPack(chainRemovals);
+                  if (stringifiedFoundRemovals.has(wideKey)) continue;
+                  stringifiedFoundRemovals.add(wideKey);
                 }
 
                 const res = buildResult(
                   chainRemovals,
                   techniqueName,
-                  path,
+                  findShorterChain(path, chainRemovals),
                   false,
                 );
 
