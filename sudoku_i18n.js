@@ -232,7 +232,6 @@ const TRANSLATIONS = {
     ui_rating_pending: "rating...",
     ui_rating_stalled: "no response",
     pref_uniqueness: "Enable Uniqueness Techniques",
-    pref_ahs_hls: "Use hls in AHS logic",
     pref_dof2_fish: "Use DOF 2 Fish in Chain",
     pref_drag_hint: "Drag & drop to reorder solver priority.",
     btn_pref_reset: "Reset",
@@ -1373,7 +1372,6 @@ const TRANSLATIONS = {
     ui_rating_pending: "측정 중...",
     ui_rating_stalled: "응답 없음",
     pref_uniqueness: "유일성 논법 활성화",
-    pref_ahs_hls: "AHS에서 hls 사용",
     pref_dof2_fish: "사슬에서 자유도 2인 물고기 사용",
     pref_drag_hint:
       "드래그 & 드롭으로 솔버의 우선순위를 재정렬 할 수 있습니다.",

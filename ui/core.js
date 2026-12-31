@@ -108,7 +108,6 @@ let userHighlightStateSnapshot = 0;
 let userHighlightedDigitSnapshot = null;
 let highlightMode = "cell";
 // Solver logic switches; both default to off.
-let useAhsHls = false;
 let useDof2Fish = false;
 // Hint notation only; what the techniques find stays the same.
 let useAdvancedDetail = false;
@@ -8182,7 +8181,7 @@ function readTechniquePreferences() {
   return readJsonArray(localStorage, "sudokuTechniquePrefs");
 }
 
-// --- Solver logic preferences (HLS in AHS, DOF 2 fish in chains) ---
+// --- Solver logic preferences (DOF 2 fish in chains) ---
 /**
  * Hands the switches to the engine. The AIC cache holds graphs built under
  * the previous switches, so it is dropped with them.
@@ -8213,7 +8212,6 @@ function applyUniquenessGuardianFamilies() {
 
 function applySolverLogicPreferences() {
   if (typeof techniques === "undefined") return;
-  techniques._ahsUseHls = useAhsHls;
   techniques._aicUseDof2Fish = useDof2Fish;
   techniques._advancedDetail = useAdvancedDetail;
   techniques._releaseAICCache();
@@ -8221,7 +8219,6 @@ function applySolverLogicPreferences() {
 }
 
 function loadSolverLogicPreferences() {
-  useAhsHls = readStoredBoolean(localStorage, "sudokuUseAhsHls", useAhsHls);
   useDof2Fish = readStoredBoolean(
     localStorage,
     "sudokuUseDof2Fish",
@@ -8236,11 +8233,6 @@ function loadSolverLogicPreferences() {
 }
 
 function saveSolverLogicPreferences() {
-  const wroteHls = writeStoredText(
-    localStorage,
-    "sudokuUseAhsHls",
-    JSON.stringify(useAhsHls),
-  );
   const wroteFish = writeStoredText(
     localStorage,
     "sudokuUseDof2Fish",
@@ -8251,7 +8243,7 @@ function saveSolverLogicPreferences() {
     "sudokuAdvancedDetail",
     JSON.stringify(useAdvancedDetail),
   );
-  if (!wroteHls || !wroteFish || !wroteDetail) notifyStorageWriteFailed();
+  if (!wroteFish || !wroteDetail) notifyStorageWriteFailed();
   applySolverLogicPreferences();
 }
 
@@ -8804,12 +8796,7 @@ const getTechniqueHierarchies = () =>
   SudokuTechniqueCatalog.getHierarchyNames(t);
 
 function getDefaultTechniques() {
-  return SudokuTechniqueCatalog.createDefaultTechniques(techniques, t).map(
-    (tech) =>
-      tech.id === "ui_AHS_W_Wing"
-        ? { ...tech, defaultEnabled: useAhsHls }
-        : tech,
-  );
+  return SudokuTechniqueCatalog.createDefaultTechniques(techniques, t);
 }
 
 function findTechniqueForPreference(pref, defaults) {
@@ -8838,7 +8825,7 @@ function findTechniqueForPreference(pref, defaults) {
  * techniques find.
  */
 function hasCustomPreferences() {
-  return useAhsHls || useDof2Fish || hasCustomTechniquePreferences();
+  return useDof2Fish || hasCustomTechniquePreferences();
 }
 
 /** Whether the saved technique list differs from the defaults. */
@@ -9082,18 +9069,6 @@ function openPreferencesModal() {
   if (autoSingleToggle) autoSingleToggle.checked = isAutoSingleMode;
   const discordGridToggle = document.getElementById("discord-grid-toggle");
   if (discordGridToggle) discordGridToggle.checked = includeDiscordGrid;
-  const ahsHlsToggle = document.getElementById("ahs-hls-toggle");
-  if (ahsHlsToggle) {
-    ahsHlsToggle.checked = useAhsHls;
-    // Sync only on a user change; opening the dialog preserves manual overrides.
-    ahsHlsToggle.onchange = () => {
-      const wingToggle = listContainer.querySelector(
-        '[data-tech-id="ui_AHS_W_Wing"] .tech-checkbox',
-      );
-      wingToggle.checked = ahsHlsToggle.checked;
-      updateListLabels();
-    };
-  }
   const dof2FishToggle = document.getElementById("dof2-fish-toggle");
   if (dof2FishToggle) dof2FishToggle.checked = useDof2Fish;
   const advancedDetailToggle = document.getElementById(
@@ -9488,8 +9463,6 @@ document.addEventListener("DOMContentLoaded", () => {
         includeDiscordGrid = discordGridToggle.checked;
         saveDiscordGridPreference();
       }
-      const ahsHlsToggle = document.getElementById("ahs-hls-toggle");
-      if (ahsHlsToggle) useAhsHls = ahsHlsToggle.checked;
       const dof2FishToggle = document.getElementById("dof2-fish-toggle");
       if (dof2FishToggle) useDof2Fish = dof2FishToggle.checked;
       const advancedDetailToggle = document.getElementById(
@@ -9586,7 +9559,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       if (resetsTechniques) {
         removeStored(localStorage, "sudokuTechniquePrefs");
-        useAhsHls = false;
         useDof2Fish = false;
         saveSolverLogicPreferences();
       }
